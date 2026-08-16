@@ -1,0 +1,52 @@
+{
+  "name": "learn-branch",
+  "version": "0.1.0",
+  "description": "An Obsidian learning-conversation compiler backed by DeepSeek.",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "npm run typecheck && npm run build:bundle",
+    "build:bundle": "node esbuild.config.mjs production && node scripts/verify-build-artifacts.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:contract": "vitest run --config vitest.contract.config.ts",
+    "audit:security": "node scripts/audit-security.mjs",
+    "check:desktop": "npm --prefix learn-branch run check",
+    "check:all": "npm run check && npm run check:desktop",
+    "alpha:evaluate": "node scripts/aggregate-alpha-evaluation.mjs",
+    "release:package-only": "node scripts/package-release.mjs && node scripts/verify-release-package.mjs",
+    "release:package": "npm run check && npm run release:package-only",
+    "release:verify": "node scripts/verify-release-package.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build:bundle && npm run audit:security"
+  },
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=11"
+  },
+  "keywords": [
+    "obsidian",
+    "learning",
+    "deepseek"
+  ],
+  "license": "UNLICENSED",
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@types/node": "^24.13.3",
+    "esbuild": "0.25.5",
+    "eslint": "^9.39.4",
+    "eslint-plugin-obsidianmd": "^0.4.1",
+    "globals": "^17.7.0",
+    "jiti": "^2.6.1",
+    "obsidian": "1.11.4",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.59.1",
+    "vitest": "^4.1.10"
+  }
+}

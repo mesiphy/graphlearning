@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "22222222-2222-4222-8222-222222222222",
+  "sessionId": "11111111-1111-4111-8111-111111111111",
+  "parentId": null,
+  "question": "为什么注意力分数需要除以 √d？",
+  "answerMarkdown": "点积的方差会随维度增长。\n\n缩放可以稳定 softmax 的输入。",
+  "sourceExcerpt": "点积结果随维度增加而增大。\n这是一个多行摘录。",
+  "userNotesMarkdown": "我需要再推导一次方差。",
+  "questionType": "root",
+  "learningStatus": "exploring",
+  "generationStatus": "ready",
+  "requestId": "33333333-3333-4333-8333-333333333333",
+  "attemptCount": 1,
+  "sourceNotePath": "课程/Transformer.md",
+  "createdAt": "2026-07-23T09:00:00+08:00",
+  "updatedAt": "2026-07-23T09:00:05+08:00",
+  "model": "deepseek-v4-flash",
+  "thinkingEnabled": false,
+  "usage": {
+    "promptTokens": 120,
+    "completionTokens": 30,
+    "cacheHitTokens": 80,
+    "cacheMissTokens": 40,
+    "reasoningTokens": 0
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "title": "Transformer 学习总结",
+  "learningPath": [
+    {
+      "order": 1,
+      "nodeId": "22222222-2222-4222-8222-222222222222",
+      "title": "注意力基础",
+      "reason": "先理解注意力机制的整体目标。",
+      "prerequisiteNodeIds": []
+    },
+    {
+      "order": 2,
+      "nodeId": "44444444-4444-4444-8444-444444444444",
+      "title": "缩放点积",
+      "reason": "在整体目标之后理解具体计算。",
+      "prerequisiteNodeIds": [
+        "22222222-2222-4222-8222-222222222222"
+      ]
+    }
+  ],
+  "keyInsights": [
+    {
+      "text": "缩放可以降低 softmax 饱和风险。",
+      "sourceNodeIds": [
+        "44444444-4444-4444-8444-444444444444"
+      ]
+    }
+  ],
+  "unresolvedQuestions": [
+    {
+      "question": "多头注意力是否稳定学习不同关系？",
+      "sourceNodeIds": [
+        "66666666-6666-4666-8666-666666666666"
+      ],
+      "priority": "high"
+    }
+  ],
+  "sideBranches": [
+    {
+      "title": "注意力类比",
+      "sourceNodeIds": [
+        "66666666-6666-4666-8666-666666666666"
+      ],
+      "reason": "有助于辨析工程机制与认知类比。"
+    }
+  ],
+  "suggestedNextStep": {
+    "question": "手算一个最小注意力矩阵。",
+    "basedOnNodeIds": [
+      "22222222-2222-4222-8222-222222222222",
+      "44444444-4444-4444-8444-444444444444"
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+# ESLint configuration in learn-branch
+.eslintrc.json
+
+# Prettier configuration
+.prettierrc
+
+# Ignore parent directory ESLint config
+../eslint.config.mts

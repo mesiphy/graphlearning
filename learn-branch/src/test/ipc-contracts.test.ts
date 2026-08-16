@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { invoke } from '@tauri-apps/api/core';
+import { createBranch, createLearningSession, retryBranch } from '../services/ai';
+import { getConfig } from '../services/config';
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+
+const invokeMock = vi.mocked(invoke);
+
+const session = {
+  schemaVersion: 1 as const,
+  id: 'session-1',
+  title: 'Session',
+  rootNodeId: 'node-1',
+  createdAt: '2026-08-16T00:00:00Z',
+  updatedAt: '2026-08-16T00:00:00Z',
+  status: 'active' as const,
+};
+
+const node = {
+  schemaVersion: 1 as const,
+  id: 'node-1',
+  sessionId: 'session-1',
+  parentId: null,
+  question: 'Question?',
+  answerMarkdown: 'Answer',
+  questionType: 'root' as const,
+  learningStatus: 'exploring' as const,
+  generationStatus: 'ready' as const,
+  createdAt: '2026-08-16T00:00:00Z',
+  updatedAt: '2026-08-16T00:00:00Z',
+  model: 'deepseek-chat',
+  thinkingEnabled: false,
+  requestId: 'request-1',
+  attemptCount: 1,
+};
+
+describe('Tauri IPC contracts', () => {
+  beforeEach(() => invokeMock.mockReset());
+
+  it('creates a session through one complete backend command', async () => {
+    invokeMock.mockResolvedValue({
+      session,
+      nodeId: node.id,
+      requestId: 'request-1',
+      generationError: null,
+    });
+
+    await createLearningSession({
+      title: 'Session',
+      description: '',
+      question: 'Question?',
+      model: 'deepseek-chat',
+      thinkingEnabled: false,
+    });
+
+    expect(invokeMock).toHaveBeenCalledWith('create_learning_session', {
+      request: expect.objectContaining({ title: 'Session', question: 'Question?' }),
+      owner: 'learnbranch-frontend',
+    });
+  });
+
+  it('sends idempotency data but never sends an API key', async () => {
+    invokeMock.mockResolvedValue({ nodeId: 'node-2', requestId: 'request-2' });
+    await createBranch({
+      parentNodeId: 'node-1',
+      question: 'Follow up?',
+      questionType: 'deepening',
+      model: 'deepseek-chat',
+      requestId: 'request-2',
+      thinkingEnabled: false,
+    });
+
+    const [, parameters] = invokeMock.mock.calls[0];
+    expect(parameters).toEqual(expect.objectContaining({ owner: 'learnbranch-frontend' }));
+    expect(JSON.stringify(parameters)).not.toContain('apiKey');
+    expect(JSON.stringify(parameters)).toContain('request-2');
+  });
+
+  it('retries by node ID without exposing credentials', async () => {
+    invokeMock.mockResolvedValue(node);
+    await retryBranch('node-1');
+    expect(invokeMock).toHaveBeenCalledWith('retry_branch', {
+      nodeId: 'node-1',
+      owner: 'learnbranch-frontend',
+    });
+  });
+
+  it('accepts only the public config projection', async () => {
+    invokeMock.mockResolvedValue({
+      vaultPath: 'C:/vault',
+      apiKeyConfigured: true,
+      theme: 'dark',
+      lastOpenedSession: null,
+    });
+    const config = await getConfig();
+    expect(config.apiKeyConfigured).toBe(true);
+    expect(config).not.toHaveProperty('deepseekApiKey');
+  });
+});

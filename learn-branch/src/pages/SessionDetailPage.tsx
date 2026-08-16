@@ -1,0 +1,129 @@
+import { useEffect, useRef, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { useNavigate, useParams } from 'react-router-dom';
+import ColorLegend from '../components/ColorLegend';
+import GraphCanvas, { type GraphCanvasHandle } from '../components/GraphCanvas';
+import GraphToolbar from '../components/GraphToolbar';
+import LeftSidebar from '../components/LeftSidebar';
+import NodeDetailPanel from '../components/NodeDetailPanel';
+import OrganizeSessionDialog from '../components/OrganizeSessionDialog';
+import SettingsDialog from '../components/SettingsDialog';
+import TopBar from '../components/TopBar';
+import { useVaultSync } from '../hooks/useVaultSync';
+import MainLayout from '../layouts/MainLayout';
+import { getConfig } from '../services/config';
+import { useNodeStore } from '../stores/nodeStore';
+import { useSessionStore } from '../stores/sessionStore';
+import { validateSession, type LearningSession } from '../types';
+
+export default function SessionDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const graphRef = useRef<GraphCanvasHandle>(null);
+  const [vaultPath, setVaultPath] = useState('');
+  const [session, setSession] = useState<LearningSession | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [organizerOpen, setOrganizerOpen] = useState(false);
+  const syncError = useVaultSync(vaultPath, id);
+
+  const selectSession = useSessionStore((state) => state.selectSession);
+  const updateSession = useSessionStore((state) => state.updateSession);
+  const currentSessionId = useSessionStore((state) => state.currentSessionId);
+  const nodes = useNodeStore((state) => state.nodes);
+  const loadNodes = useNodeStore((state) => state.loadNodes);
+  const selectNode = useNodeStore((state) => state.selectNode);
+  const selectedNodeId = useNodeStore((state) => state.selectedNodeId);
+
+  useEffect(() => {
+    if (!id) {
+      navigate('/sessions');
+      return;
+    }
+
+    let cancelled = false;
+    void getConfig()
+      .then(async (config) => {
+        if (cancelled) return;
+        if (!config.vaultPath) {
+          navigate('/');
+          return;
+        }
+        setVaultPath(config.vaultPath);
+        const sessionData = await invoke<unknown>('load_session', { sessionId: id });
+        if (cancelled) return;
+        setSession(validateSession(sessionData));
+        selectSession(id);
+        await loadNodes(id);
+      })
+      .catch((cause) => {
+        console.error('Failed to load session:', cause);
+        navigate('/sessions');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, loadNodes, navigate, selectSession]);
+
+  if (loading) return <div className="loading-page">Loading session…</div>;
+
+  return (
+    <div className="session-detail-page">
+      <TopBar
+        vaultPath={vaultPath}
+        onVaultChange={() => setSettingsOpen(true)}
+        onSettings={() => setSettingsOpen(true)}
+      />
+      <MainLayout leftSidebar={<LeftSidebar />} rightSidebar={<NodeDetailPanel />}>
+        <div className="graph-container">
+          {syncError && <div className="sync-error-banner">Vault sync failed: {syncError}</div>}
+          {currentSessionId ? (
+            <>
+              <GraphCanvas
+                ref={graphRef}
+                nodes={nodes}
+                onNodeSelect={selectNode}
+                selectedNodeId={selectedNodeId}
+              />
+              <GraphToolbar
+                onZoomIn={() => graphRef.current?.zoomIn()}
+                onZoomOut={() => graphRef.current?.zoomOut()}
+                onFitView={() => graphRef.current?.fitView()}
+                onResetLayout={() => graphRef.current?.resetLayout()}
+                onOrganize={session ? () => setOrganizerOpen(true) : undefined}
+              />
+              <ColorLegend />
+            </>
+          ) : (
+            <div className="empty-graph">No session selected</div>
+          )}
+        </div>
+      </MainLayout>
+
+      <SettingsDialog
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onVaultChanged={setVaultPath}
+      />
+      {organizerOpen && session && (
+        <OrganizeSessionDialog
+          session={session}
+          onClose={() => setOrganizerOpen(false)}
+          onSuccess={(response) => {
+            const updates = {
+              summaryPath: response.summaryPath,
+              status: 'organized' as const,
+              updatedAt: new Date().toISOString(),
+            };
+            setSession({ ...session, ...updates });
+            updateSession(session.id, updates);
+          }}
+        />
+      )}
+    </div>
+  );
+}

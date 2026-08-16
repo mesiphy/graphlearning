@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S1: Session Home - LearnBranch</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .logo {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 32px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid var(--border-light);
+    }
+
+    .session-list {
+      max-width: 600px;
+    }
+
+    .session-card {
+      background: var(--bg-secondary);
+      border: 2px solid var(--border-primary);
+      border-radius: 4px;
+      padding: 16px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .session-card:hover {
+      box-shadow: 3px 3px 0 var(--border-primary);
+      transform: translate(-1px, -1px);
+    }
+
+    .session-title {
+      font-weight: 600;
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .session-meta {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .empty-hint {
+      text-align: center;
+      padding: 40px 0;
+      color: var(--text-secondary);
+    }
+
+    .create-session-box {
+      border: 2px dashed var(--border-light);
+      border-radius: 4px;
+      padding: 32px;
+      text-align: center;
+      margin-top: 24px;
+    }
+
+    .create-btn {
+      margin-top: 16px;
+    }
+
+    .icon-placeholder {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="logo">LearnBranch</div>
+
+      <a href="S1-home.html" class="nav-item active">
+        <span>🏠</span>
+        <span>My Sessions</span>
+      </a>
+
+      <a href="#" class="nav-item">
+        <span>🗺️</span>
+        <span>Map</span>
+      </a>
+
+      <a href="#" class="nav-item">
+        <span>📝</span>
+        <span>Notes</span>
+      </a>
+
+      <a href="#" class="nav-item">
+        <span>🔍</span>
+        <span>Search</span>
+      </a>
+
+      <div style="flex: 1;"></div>
+
+      <a href="#" class="nav-item" style="margin-top: auto;">
+        <span>⚙️</span>
+        <span>Settings</span>
+      </a>
+
+      <a href="#" class="nav-item">
+        <span>👤</span>
+        <span>Profile</span>
+      </a>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+      <h1>My Learning Sessions</h1>
+
+      <div class="session-list">
+        <!-- Session 1 -->
+        <div class="session-card" onclick="window.location.href='S2-map-main.html'">
+          <div class="session-title">Transformer Learning</div>
+          <div class="session-meta">12 nodes • 2 hours ago</div>
+        </div>
+
+        <!-- Session 2 -->
+        <div class="session-card" onclick="window.location.href='S2-map-main.html'">
+          <div class="session-title">Deep Learning Basics</div>
+          <div class="session-meta">8 nodes • 1 day ago</div>
+        </div>
+
+        <!-- Empty state hint -->
+        <div class="empty-hint">
+          No more sessions yet.
+        </div>
+
+        <!-- Create new session -->
+        <div class="create-session-box">
+          <div class="icon-placeholder">📚</div>
+          <div style="margin-bottom: 8px;">Create your first learning session</div>
+          <div class="text-secondary text-small">to get started!</div>
+          <button class="sketch-button sketch-button-primary create-btn" onclick="createSession()">
+            + Create New Learning Session
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function createSession() {
+      const name = prompt('Enter session name:');
+      if (name) {
+        alert('Session "' + name + '" created!');
+        window.location.href = 'S2-map-main.html';
+      }
+    }
+  </script>
+</body>
+</html>

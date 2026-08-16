@@ -1,0 +1,4 @@
+# Clippy lints configuration
+# This is a Cargo.toml [lints.clippy] section, not a standalone file
+# Move these settings to Cargo.toml instead
+

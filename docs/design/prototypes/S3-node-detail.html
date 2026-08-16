@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S3: Node Detail Panel - LearnBranch</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+      background: var(--bg-primary);
+    }
+
+    .detail-container {
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg-secondary);
+      border: 2px solid var(--border-primary);
+      border-radius: 4px;
+      padding: 24px;
+    }
+
+    .header {
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid var(--border-light);
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .title {
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .edit-icon {
+      cursor: pointer;
+      font-size: 18px;
+    }
+
+    .hint-text {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .section {
+      margin-bottom: 20px;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .section-hint {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .note-card {
+      background: var(--bg-secondary);
+      border: 2px solid var(--border-light);
+      border-radius: 4px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .note-card:hover {
+      border-color: var(--accent);
+      box-shadow: 2px 2px 0 var(--border-light);
+      transform: translate(-1px, -1px);
+    }
+
+    .note-link {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+
+    .note-path {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: 'Courier New', monospace;
+      margin-bottom: 8px;
+    }
+
+    .note-type {
+      display: inline-block;
+      padding: 2px 8px;
+      background: #F0F0F0;
+      border: 1px solid var(--border-light);
+      border-radius: 3px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .path-box {
+      background: #F8F9FA;
+      border: 1px solid var(--border-light);
+      border-radius: 4px;
+      padding: 10px 12px;
+    }
+
+    .path-text {
+      font-size: 14px;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .path-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .action-buttons {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .action-btn {
+      flex: 1;
+      padding: 8px 12px;
+      border: 2px solid var(--border-light);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      cursor: pointer;
+      font-size: 13px;
+      text-align: center;
+      transition: all 0.2s;
+    }
+
+    .action-btn:hover {
+      background: #F0F0F0;
+    }
+
+    .action-btn.danger {
+      border-color: #E74C3C;
+      color: #E74C3C;
+    }
+
+    .action-btn.danger:hover {
+      background: #FADBD8;
+    }
+
+    .back-link {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-size: 14px;
+    }
+
+    .back-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <a href="S2-map-main.html" class="back-link">← Back to Map</a>
+
+  <div class="detail-container">
+    <!-- Header -->
+    <div class="header">
+      <div class="status-line">
+        <span class="status-dot status-todo"></span>
+        <span>Current Node</span>
+      </div>
+      <div class="title-row">
+        <div class="title">Scaled Dot-Product Attention</div>
+        <div class="edit-icon">✏️</div>
+      </div>
+      <div class="hint-text">Status & Title</div>
+    </div>
+
+    <!-- 1. Node Note -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">1. Node Note</div>
+        <div class="section-hint">Node Note (Your thoughts)</div>
+      </div>
+      <div class="note-card" onclick="window.location.href='S4-node-editor.html'">
+        <div class="note-link">
+          <span>Open Node Note</span>
+          <span>↗</span>
+        </div>
+        <div class="note-path">Path: /nodes/attention</div>
+        <div class="note-type">Type: Node</div>
+      </div>
+    </div>
+
+    <!-- 2. Source Note -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">2. Source Note</div>
+        <div class="section-hint">Source Note (Original content)</div>
+      </div>
+      <div class="note-card">
+        <div class="note-link">
+          <span>Open Source Note</span>
+          <span>↗</span>
+        </div>
+        <div class="note-path">Path: /sources/transformer-paper</div>
+        <div class="note-type">Type: Source</div>
+      </div>
+    </div>
+
+    <!-- 3. Ancestor Path -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">3. Ancestor Path</div>
+        <div class="section-hint">Context Information</div>
+      </div>
+      <div class="path-box">
+        <div class="path-text">Root → Branch1 → Current</div>
+        <div class="path-meta">Depth: 2</div>
+      </div>
+    </div>
+
+    <!-- 4. Create Branch -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">4. Create Branch</div>
+        <div class="section-hint">Branch Creation</div>
+      </div>
+      <input type="text" placeholder="New branch name..." style="margin-bottom: 8px;">
+      <button class="sketch-button sketch-button-primary" style="width: 100%;"
+              onclick="window.location.href='S5-branch-dialog.html'">
+        Create
+      </button>
+      <div class="hint-text" style="margin-top: 8px;">Press Enter to quick create</div>
+    </div>
+
+    <!-- 5. Actions -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">5. Actions</div>
+        <div class="section-hint">Actions</div>
+      </div>
+      <div class="action-buttons">
+        <button class="action-btn">Focus on Node</button>
+        <button class="action-btn">Add Sibling</button>
+        <button class="action-btn danger">Delete Node</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "observationWindowCompleted": false,
+  "sanitizedQualitativeSynthesisCompleted": false,
+  "participants": [
+    {
+      "participantCode": "P01",
+      "firstUseObserved": true,
+      "usedRealLearningTask": false,
+      "configuredSecretReferenceIndependently": false,
+      "createdRootQuestion": false,
+      "createdAtLeastThreeBranches": false,
+      "understoodSendingScope": false,
+      "organizedSession": false,
+      "openedSummarySourceLink": false,
+      "generatedAndOpenedCanvas": false,
+      "completedEndToEndWithoutDeveloperControl": false,
+      "day7InterviewCompleted": false,
+      "day14InterviewCompleted": false,
+      "qualifyingSessionCount": 0,
+      "organizedQualifyingSessionCount": 0,
+      "organizedSessionsReopenedWithin7DaysCount": 0,
+      "voluntaryAnonymousExportProvided": false
+    }
+  ],
+  "incidentCounts": {
+    "sev1": 0,
+    "sev2": 0,
+    "sev3": 0,
+    "sev4": 0
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "provider": "DeepSeek",
+    "endpoint": "POST /chat/completions",
+    "model": "deepseek-v4-flash",
+    "thinking": "disabled",
+    "reviewedAt": "2026-07-22",
+    "source": "https://api-docs.deepseek.com/api/create-chat-completion/",
+    "sanitization": "Synthetic response only; contains no API key or user content."
+  },
+  "response": {
+    "id": "fixture-chat-completion-id",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "content": "OK",
+          "reasoning_content": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1784736000,
+    "model": "deepseek-v4-flash",
+    "system_fingerprint": "fixture-fingerprint",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 1,
+      "prompt_tokens": 9,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 9,
+      "total_tokens": 10,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    }
+  }
+}

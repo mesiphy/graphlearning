@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S4: Node Note Editor - LearnBranch</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+      background: var(--bg-primary);
+    }
+
+    .editor-container {
+      width: 100%;
+      max-width: 900px;
+      height: 85vh;
+      background: var(--bg-secondary);
+      border: 2px solid var(--border-primary);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .editor-header {
+      padding: 16px 20px;
+      border-bottom: 2px solid var(--border-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .editor-title {
+      font-weight: 600;
+      font-size: 16px;
+    }
+
+    .auto-save {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .auto-save.saved {
+      color: var(--status-ready);
+    }
+
+    .close-btn {
+      background: transparent;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+
+    .toolbar {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-btn {
+      padding: 4px 10px;
+      border: 1px solid var(--border-light);
+      border-radius: 3px;
+      background: var(--bg-secondary);
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .toolbar-btn:hover {
+      background: #F0F0F0;
+    }
+
+    .toolbar-divider {
+      width: 1px;
+      background: var(--border-light);
+      margin: 0 4px;
+    }
+
+    .editor-content {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+    }
+
+    .editor-pane {
+      padding: 20px;
+      overflow: auto;
+      border-right: 1px solid var(--border-light);
+    }
+
+    .editor-pane:last-child {
+      border-right: none;
+    }
+
+    .pane-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 12px;
+    }
+
+    .editor-textarea {
+      width: 100%;
+      height: calc(100% - 30px);
+      border: none;
+      background: transparent;
+      font-family: 'Courier New', Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.8;
+      resize: none;
+      outline: none;
+      color: var(--text-primary);
+    }
+
+    .preview-content {
+      line-height: 1.8;
+      font-size: 14px;
+    }
+
+    .preview-content h1 {
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--border-light);
+    }
+
+    .preview-content h2 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-top: 20px;
+      margin-bottom: 12px;
+    }
+
+    .preview-content p {
+      margin-bottom: 12px;
+    }
+
+    .preview-content ul {
+      margin-bottom: 12px;
+      padding-left: 24px;
+    }
+
+    .preview-content li {
+      margin-bottom: 6px;
+    }
+
+    .preview-content code {
+      background: #F0F0F0;
+      padding: 12px;
+      border-radius: 4px;
+      display: block;
+      font-family: 'Courier New', monospace;
+      margin: 12px 0;
+      border: 1px solid var(--border-light);
+    }
+
+    .editor-footer {
+      padding: 12px 20px;
+      border-top: 2px solid var(--border-primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .file-path {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: 'Courier New', monospace;
+    }
+
+    .footer-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .back-link {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-size: 14px;
+      z-index: 10;
+    }
+
+    .back-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <a href="S3-node-detail.html" class="back-link">← Back</a>
+
+  <div class="editor-container">
+    <!-- Header -->
+    <div class="editor-header">
+      <div class="header-left">
+        <div class="editor-title">Node Note: Scaled Dot-Product Attention</div>
+      </div>
+      <div class="auto-save saved">
+        <span>✓</span>
+        <span>Auto-saved</span>
+      </div>
+      <button class="close-btn" onclick="window.location.href='S3-node-detail.html'">✕</button>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <button class="toolbar-btn"><strong>B</strong></button>
+      <button class="toolbar-btn"><em>I</em></button>
+      <button class="toolbar-btn">H</button>
+      <button class="toolbar-btn">•</button>
+      <div class="toolbar-divider"></div>
+      <button class="toolbar-btn">1.</button>
+      <button class="toolbar-btn">🔗</button>
+      <button class="toolbar-btn">📷</button>
+      <button class="toolbar-btn">💬</button>
+      <div class="toolbar-divider"></div>
+      <button class="toolbar-btn">Preview</button>
+      <button class="toolbar-btn">⋮</button>
+    </div>
+
+    <!-- Editor Content -->
+    <div class="editor-content">
+      <!-- Editor Pane -->
+      <div class="editor-pane">
+        <div class="pane-label">Rich text formatting</div>
+        <textarea class="editor-textarea" id="editor"># Scaled Dot-Product Attention
+
+The attention mechanism allows the model to focus on different parts of the input sequence.
+
+## Key Components
+
+- Query (Q)
+- Key (K)
+- Value (V)
+
+The attention is calculated using the formula:
+
+Attention(Q, K, V) = softmax(QK^T / √d_k)V
+
+## Why divide by √d_k?
+
+The division by √d_k prevents the dot products from growing too large, which would push the softmax function into regions with extremely small gradients.</textarea>
+      </div>
+
+      <!-- Preview Pane -->
+      <div class="editor-pane">
+        <div class="pane-label">Preview</div>
+        <div class="preview-content">
+          <h1>Scaled Dot-Product Attention</h1>
+          <p>The attention mechanism allows the model to focus on different parts of the input sequence.</p>
+
+          <h2>Key Components</h2>
+          <ul>
+            <li>Query (Q)</li>
+            <li>Key (K)</li>
+            <li>Value (V)</li>
+          </ul>
+
+          <p>The attention is calculated using the formula:</p>
+          <code>Attention(Q, K, V) = softmax(QK^T / √d_k)V</code>
+
+          <h2>Why divide by √d_k?</h2>
+          <p>The division by √d_k prevents the dot products from growing too large, which would push the softmax function into regions with extremely small gradients.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="editor-footer">
+      <div class="file-path">Path: /nodes/attention</div>
+      <div class="footer-actions">
+        <button class="sketch-button" onclick="window.location.href='S3-node-detail.html'">Cancel</button>
+        <button class="sketch-button sketch-button-primary" onclick="saveNote()">Save Note</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const editor = document.getElementById('editor');
+    const autoSave = document.querySelector('.auto-save');
+
+    editor.addEventListener('input', () => {
+      autoSave.classList.remove('saved');
+      autoSave.innerHTML = '<span>💾</span><span>Saving...</span>';
+
+      setTimeout(() => {
+        autoSave.classList.add('saved');
+        autoSave.innerHTML = '<span>✓</span><span>Auto-saved</span>';
+      }, 1000);
+    });
+
+    function saveNote() {
+      alert('Note saved successfully!');
+      window.location.href = 'S3-node-detail.html';
+    }
+  </script>
+</body>
+</html>

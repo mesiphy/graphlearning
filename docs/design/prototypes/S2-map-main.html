@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S2: Conversation Map - LearnBranch</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .layout {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100vh;
+    }
+
+    .toolbar {
+      background: var(--bg-secondary);
+      border-bottom: 2px solid var(--border-primary);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .back-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+    }
+
+    .back-btn:hover {
+      text-decoration: underline;
+    }
+
+    .toolbar-title {
+      font-weight: 600;
+      font-size: 16px;
+    }
+
+    .toolbar-actions {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    .toolbar-btn {
+      padding: 6px 12px;
+      border: 2px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .toolbar-btn:hover {
+      background: #F0F0F0;
+    }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .map-area {
+      background: var(--bg-primary);
+      padding: 40px;
+      overflow: auto;
+      position: relative;
+    }
+
+    .graph-container {
+      position: relative;
+      width: 600px;
+      height: 500px;
+      margin: 0 auto;
+    }
+
+    .detail-panel {
+      background: var(--bg-secondary);
+      border-left: 2px solid var(--border-primary);
+      overflow: auto;
+      padding: 24px;
+    }
+
+    .node-header {
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid var(--border-light);
+    }
+
+    .node-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .node-title {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .section {
+      margin-bottom: 24px;
+    }
+
+    .section-label {
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 8px;
+      color: var(--text-secondary);
+    }
+
+    .note-box {
+      background: var(--bg-secondary);
+      border: 2px solid var(--border-light);
+      border-radius: 4px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .note-box:hover {
+      border-color: var(--accent);
+    }
+
+    .note-link {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+
+    .note-path {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: 'Courier New', monospace;
+    }
+
+    .path-display {
+      background: #F8F9FA;
+      border: 1px solid var(--border-light);
+      border-radius: 4px;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .branch-input {
+      margin-bottom: 8px;
+    }
+
+    .create-hint {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+
+    .legend {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      background: var(--bg-secondary);
+      border: 2px solid var(--border-primary);
+      border-radius: 4px;
+      padding: 12px;
+    }
+
+    .legend-title {
+      font-weight: 600;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+
+    .legend-item:last-child {
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <button class="back-btn" onclick="window.location.href='S1-home.html'">
+        <span>←</span>
+        <span>Back</span>
+      </button>
+
+      <div class="toolbar-title">Transformer Learning</div>
+
+      <div class="toolbar-actions">
+        <button class="toolbar-btn" onclick="window.location.href='S6-search-filter.html'">🔍 Search</button>
+        <button class="toolbar-btn">🎯 Filter</button>
+        <button class="toolbar-btn">👁️ Focus</button>
+        <button class="toolbar-btn">⋮</button>
+      </div>
+    </div>
+
+    <!-- Main Layout -->
+    <div class="main-layout">
+      <!-- Map Area -->
+      <div class="map-area">
+        <div class="graph-container">
+          <!-- Root Node -->
+          <div class="node ready" style="top: 50px; left: 260px;" onclick="selectNode(this, 'Root')">
+            Root
+          </div>
+
+          <!-- Branch1 Node -->
+          <div class="node ready" style="top: 180px; left: 160px;" onclick="selectNode(this, 'Branch1')">
+            Branch1
+          </div>
+
+          <!-- Branch2 Node -->
+          <div class="node exploring" style="top: 180px; left: 360px;" onclick="selectNode(this, 'Branch2')">
+            Branch2
+          </div>
+
+          <!-- Current Node -->
+          <div class="node todo selected" style="top: 310px; left: 160px;" onclick="selectNode(this, 'Current')">
+            Current
+          </div>
+
+          <!-- SVG Lines -->
+          <svg style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;">
+            <line x1="300" y1="90" x2="200" y2="180" stroke="var(--border-primary)" stroke-width="2"/>
+            <line x1="300" y1="90" x2="400" y2="180" stroke="var(--border-primary)" stroke-width="2"/>
+            <line x1="200" y1="220" x2="200" y2="310" stroke="var(--border-primary)" stroke-width="2"/>
+          </svg>
+        </div>
+
+        <!-- Legend -->
+        <div class="legend">
+          <div class="legend-title">Legend:</div>
+          <div class="legend-item">
+            <span class="status-dot status-ready"></span>
+            <span>Ready</span>
+          </div>
+          <div class="legend-item">
+            <span class="status-dot status-exploring"></span>
+            <span>Exploring</span>
+          </div>
+          <div class="legend-item">
+            <span class="status-dot status-todo"></span>
+            <span>Todo</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detail Panel -->
+      <div class="detail-panel">
+        <div class="node-header">
+          <div class="node-status">
+            <span class="status-dot status-todo"></span>
+            <span>Current Node</span>
+          </div>
+          <div class="node-title">Scaled Dot-Product Attention</div>
+        </div>
+
+        <!-- 1. Node Note -->
+        <div class="section">
+          <div class="section-label">1. Node Note</div>
+          <div class="note-box" onclick="window.location.href='S4-node-editor.html'">
+            <div class="note-link">
+              <span>Open Node Note</span>
+              <span>↗</span>
+            </div>
+            <div class="note-path">Path: /nodes/attention</div>
+          </div>
+        </div>
+
+        <!-- 2. Source Note -->
+        <div class="section">
+          <div class="section-label">2. Source Note</div>
+          <div class="note-box">
+            <div class="note-link">
+              <span>Open Source Note</span>
+              <span>↗</span>
+            </div>
+            <div class="note-path">Path: /sources/transformer-paper</div>
+          </div>
+          <div class="text-secondary text-small" style="margin-top: 8px;">
+            Two different note types
+          </div>
+        </div>
+
+        <!-- 3. Ancestor Path -->
+        <div class="section">
+          <div class="section-label">3. Ancestor Path</div>
+          <div class="path-display">
+            Root → Branch1 → Current
+          </div>
+        </div>
+
+        <!-- 4. Create Branch -->
+        <div class="section">
+          <div class="section-label">4. Create Branch</div>
+          <input type="text" class="branch-input" placeholder="New branch name...">
+          <button class="sketch-button sketch-button-primary" style="width: 100%;"
+                  onclick="window.location.href='S5-branch-dialog.html'">
+            Create
+          </button>
+          <div class="create-hint">Press Enter to quick create</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function selectNode(element, name) {
+      // Remove selected class from all nodes
+      document.querySelectorAll('.node').forEach(node => {
+        node.classList.remove('selected');
+      });
+
+      // Add selected class to clicked node
+      element.classList.add('selected');
+
+      // Update detail panel
+      document.querySelector('.node-title').textContent = name;
+    }
+  </script>
+</body>
+</html>

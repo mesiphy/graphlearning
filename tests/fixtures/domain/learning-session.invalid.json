@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "not-a-uuid",
+  "title": " Invalid session ",
+  "rootNodeId": "also-not-a-uuid",
+  "status": "paused",
+  "createdAt": "2026-07-23T10:00:00+08:00",
+  "updatedAt": "2026-07-23T09:00:00+08:00"
+}

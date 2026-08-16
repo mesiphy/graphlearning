@@ -1,0 +1,9 @@
+{
+  "id": "learn-branch",
+  "name": "LearnBranch",
+  "version": "0.1.0",
+  "minAppVersion": "1.11.4",
+  "description": "Turn branching AI learning conversations into durable Markdown knowledge.",
+  "author": "LearnBranch contributors",
+  "isDesktopOnly": true
+}

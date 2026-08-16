@@ -1,0 +1,17 @@
+node_modules/
+main.js
+learn-branch/node_modules/
+learn-branch/dist/
+learn-branch/src-tauri/target/
+*.map
+coverage/
+release/
+.p5-alpha-vault-*/
+.codex_review/
+test-vault/
+alpha-study-data/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example

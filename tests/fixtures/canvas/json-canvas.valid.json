@@ -1,0 +1,63 @@
+{
+  "nodes": [
+    {
+      "id": "group-1",
+      "type": "group",
+      "x": -40,
+      "y": -40,
+      "width": 1080,
+      "height": 520,
+      "color": "#336699",
+      "label": "Learning map",
+      "background": "Assets/grid.png",
+      "backgroundStyle": "repeat"
+    },
+    {
+      "id": "text-1",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 320,
+      "height": 200,
+      "color": "5",
+      "text": "# Start here"
+    },
+    {
+      "id": "file-1",
+      "type": "file",
+      "x": 400,
+      "y": 0,
+      "width": 400,
+      "height": 280,
+      "file": "AI Learning/Sessions/topic/nodes/01-root.md",
+      "subpath": "#回答"
+    },
+    {
+      "id": "link-1",
+      "type": "link",
+      "x": 840,
+      "y": 0,
+      "width": 320,
+      "height": 200,
+      "url": "https://jsoncanvas.org/spec/1.0/"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-1",
+      "fromNode": "text-1",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "file-1",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "color": "6",
+      "label": "深入"
+    },
+    {
+      "id": "edge-2",
+      "fromNode": "file-1",
+      "toNode": "link-1"
+    }
+  ]
+}
