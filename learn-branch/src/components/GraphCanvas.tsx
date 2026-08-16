@@ -93,6 +93,7 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
               'border-width': 'data(borderWidth)',
               'border-color': 'data(borderColor)',
               'text-wrap': 'wrap',
+              'text-overflow-wrap': 'anywhere',
               'text-max-width': '55px',
             },
           },
