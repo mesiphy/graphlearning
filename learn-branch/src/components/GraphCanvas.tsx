@@ -10,10 +10,80 @@ import {
   getNodeLabel,
 } from '../utils/nodeStyles';
 
+interface GraphPosition {
+  x: number;
+  y: number;
+}
+
+export function getCompactNodePositions(nodes: LearningNode[]): Record<string, GraphPosition> {
+  const visibleIds = new Set(nodes.map((node) => node.id));
+  const depthById = new Map<string, number>();
+
+  const findDepth = (node: LearningNode, visiting = new Set<string>()): number => {
+    const cachedDepth = depthById.get(node.id);
+    if (cachedDepth !== undefined) return cachedDepth;
+    if (!node.parentId || !visibleIds.has(node.parentId) || visiting.has(node.id)) {
+      depthById.set(node.id, 0);
+      return 0;
+    }
+
+    const parent = nodes.find((candidate) => candidate.id === node.parentId);
+    if (!parent) return 0;
+    const nextVisiting = new Set(visiting).add(node.id);
+    const depth = findDepth(parent, nextVisiting) + 1;
+    depthById.set(node.id, depth);
+    return depth;
+  };
+
+  const levels = new Map<number, LearningNode[]>();
+  for (const node of nodes) {
+    const depth = findDepth(node);
+    levels.set(depth, [...(levels.get(depth) ?? []), node]);
+  }
+
+  const positions: Record<string, GraphPosition> = {};
+  for (const [depth, levelNodes] of levels) {
+    levelNodes.forEach((node, index) => {
+      positions[node.id] = {
+        x: (index - (levelNodes.length - 1) / 2) * 112,
+        y: depth * 112,
+      };
+    });
+  }
+  return positions;
+}
+
+function runLayout(cy: Core, nodes: LearningNode[], compact: boolean) {
+  if (compact) {
+    const positions = getCompactNodePositions(nodes);
+    cy.layout({
+      name: 'preset',
+      positions,
+      fit: true,
+      padding: 24,
+    }).run();
+    if (cy.zoom() > 1) {
+      cy.zoom(1);
+      cy.center();
+    }
+    return;
+  }
+
+  const rootNodes = nodes.filter((node) => !node.parentId).map((node) => `#${node.id}`);
+  cy.layout({
+    name: 'breadthfirst',
+    directed: true,
+    roots: rootNodes.length > 0 ? rootNodes : undefined,
+    spacingFactor: 1.5,
+    padding: 50,
+  }).run();
+}
+
 interface GraphCanvasProps {
   nodes: LearningNode[];
   onNodeSelect?: (nodeId: string | null) => void;
   selectedNodeId?: string | null;
+  compact?: boolean;
 }
 
 export interface GraphCanvasHandle {
@@ -27,10 +97,12 @@ export interface GraphCanvasHandle {
  * Graph canvas component using Cytoscape.js for tree visualization
  */
 const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
-  ({ nodes, onNodeSelect, selectedNodeId }, ref) => {
+  ({ nodes, onNodeSelect, selectedNodeId, compact = false }, ref) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const cyRef = useRef<Core | null>(null);
+    const nodesRef = useRef(nodes);
     const { statusFilter, searchQuery } = useUIStore();
+    nodesRef.current = nodes;
 
     // Expose methods to parent via ref
     useImperativeHandle(ref, () => ({
@@ -60,15 +132,7 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
       resetLayout: () => {
         const cy = cyRef.current;
         if (!cy || nodes.length === 0) return;
-        const rootNodes = nodes.filter((n) => !n.parentId).map((n) => `#${n.id}`);
-        const layout = cy.layout({
-          name: 'breadthfirst',
-          directed: true,
-          roots: rootNodes.length > 0 ? rootNodes : undefined,
-          spacingFactor: 1.5,
-          padding: 50,
-        });
-        layout.run();
+        runLayout(cy, nodes, compact);
       },
     }));
 
@@ -87,14 +151,14 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
               color: '#e8eaed',
               'text-valign': 'center',
               'text-halign': 'center',
-              'font-size': '11px',
+              'font-size': compact ? '10px' : '11px',
               width: 'data(size)',
               height: 'data(size)',
               'border-width': 'data(borderWidth)',
               'border-color': 'data(borderColor)',
               'text-wrap': 'wrap',
               'text-overflow-wrap': 'anywhere',
-              'text-max-width': '55px',
+              'text-max-width': compact ? '52px' : '55px',
             },
           },
           {
@@ -126,7 +190,7 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
           name: 'breadthfirst',
           directed: true,
           roots: undefined,
-          spacingFactor: 1.5,
+          spacingFactor: compact ? 1.15 : 1.5,
         },
         userZoomingEnabled: true,
         userPanningEnabled: true,
@@ -156,7 +220,7 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
       // Node hover effects - show full question text as tooltip
       cy.on('mouseover', 'node', (evt) => {
         const node = evt.target;
-        const question = nodes.find((n) => n.id === node.id())?.question;
+        const question = nodesRef.current.find((n) => n.id === node.id())?.question;
         if (question) {
           node.data('originalLabel', node.data('label'));
           node.style('label', question);
@@ -197,13 +261,30 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
 
       window.addEventListener('keydown', handleKeyDown);
 
+      const resizeObserver =
+        typeof ResizeObserver === 'undefined'
+          ? null
+          : new ResizeObserver(() => {
+              cy.resize();
+              window.requestAnimationFrame(() => {
+                if (!cy.destroyed() && cy.elements().length > 0) {
+                  cy.fit(undefined, compact ? 24 : 50);
+                  if (compact && cy.zoom() > 1) {
+                    cy.zoom(1);
+                    cy.center();
+                  }
+                }
+              });
+            });
+      resizeObserver?.observe(containerRef.current);
+
       return () => {
+        resizeObserver?.disconnect();
         window.removeEventListener('keydown', handleKeyDown);
         cy.destroy();
         cyRef.current = null;
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [onNodeSelect]);
+    }, [compact, onNodeSelect]);
 
     // Update graph when nodes change
     useEffect(() => {
@@ -236,7 +317,7 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
         elements.push({
           data: {
             id: node.id,
-            label: getNodeLabel(node.question),
+            label: getNodeLabel(node.question, compact ? 10 : 30),
             bgColor: getNodeColor(node.questionType),
             borderColor: getBorderColor(node.learningStatus),
             borderWidth: getBorderWidth(node.learningStatus),
@@ -261,17 +342,8 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
       cy.add(elements);
 
       // Run layout
-      const rootNodes = filteredNodes.filter((n) => !n.parentId).map((n) => `#${n.id}`);
-      const layout = cy.layout({
-        name: 'breadthfirst',
-        directed: true,
-        roots: rootNodes.length > 0 ? rootNodes : undefined,
-        spacingFactor: 1.5,
-        padding: 50,
-      });
-
-      layout.run();
-    }, [nodes, statusFilter, searchQuery]);
+      runLayout(cy, filteredNodes, compact);
+    }, [compact, nodes, statusFilter, searchQuery]);
 
     // Update selection when selectedNodeId changes
     useEffect(() => {
@@ -285,7 +357,11 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
     }, [selectedNodeId]);
 
     return (
-      <div ref={containerRef} className="graph-canvas" style={{ width: '100%', height: '100%' }} />
+      <div
+        ref={containerRef}
+        className={`graph-canvas${compact ? ' compact' : ''}`}
+        style={{ width: '100%', height: '100%' }}
+      />
     );
   }
 );

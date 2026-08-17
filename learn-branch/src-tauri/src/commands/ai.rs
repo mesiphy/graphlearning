@@ -8,11 +8,14 @@ use crate::models::{
 };
 use crate::services::context_builder::BranchContextBuilder;
 use crate::services::deepseek_client::{ChatMessage, DeepSeekClient};
+use crate::services::draft_store::{
+    answer_draft_dir, delete_answer_draft, load_answer_draft, save_answer_draft, AnswerDraft,
+};
 use crate::vault::VaultLockManager;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use tauri::State;
+use tauri::{AppHandle, State};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -144,25 +147,31 @@ fn fail_node(
     }
 }
 
+struct GenerationStorage<'a> {
+    vault_path: &'a Path,
+    draft_dir: &'a Path,
+    owner: &'a str,
+    lock_manager: &'a VaultLockManager,
+}
+
 async fn generate_node(
     mut node: LearningNode,
     messages: Vec<ChatMessage>,
     temperature: Option<f32>,
     persist_draft: bool,
-    vault_path: &Path,
-    owner: &str,
-    lock_manager: &VaultLockManager,
+    storage: GenerationStorage<'_>,
 ) -> Result<LearningNode, String> {
-    let node_path = vault_path.join(format!("node-{}.md", node.id));
+    let node_path = storage.vault_path.join(format!("node-{}.md", node.id));
 
     if persist_draft {
-        persist_node(&node, &node_path, owner, lock_manager)?;
+        persist_node(&node, &node_path, storage.owner, storage.lock_manager)?;
     }
 
     node.generation_status = GenerationStatus::Generating;
     node.last_error = None;
     node.updated_at = chrono::Utc::now().to_rfc3339();
-    let generation_version = persist_if_current(&node, &node_path, owner, lock_manager, None)?;
+    let generation_version =
+        persist_if_current(&node, &node_path, storage.owner, storage.lock_manager, None)?;
 
     let api_key = match load_api_key() {
         Ok(api_key) => api_key,
@@ -171,8 +180,8 @@ async fn generate_node(
                 &mut node,
                 &error,
                 &node_path,
-                owner,
-                lock_manager,
+                storage.owner,
+                storage.lock_manager,
                 generation_version,
             ));
         }
@@ -184,8 +193,8 @@ async fn generate_node(
                 &mut node,
                 &error.to_string(),
                 &node_path,
-                owner,
-                lock_manager,
+                storage.owner,
+                storage.lock_manager,
                 generation_version,
             ));
         }
@@ -198,8 +207,8 @@ async fn generate_node(
                 &mut node,
                 &message,
                 &node_path,
-                owner,
-                lock_manager,
+                storage.owner,
+                storage.lock_manager,
                 generation_version,
             ));
         }
@@ -215,13 +224,14 @@ async fn generate_node(
             &mut node,
             message,
             &node_path,
-            owner,
-            lock_manager,
+            storage.owner,
+            storage.lock_manager,
             generation_version,
         ));
     };
 
-    node.answer_markdown = answer;
+    // The generated answer deliberately stays out of the Obsidian Vault until
+    // the user reviews and commits it through update_node_content.
     node.generation_status = GenerationStatus::Ready;
     node.learning_status = LearningStatus::Exploring;
     node.last_error = None;
@@ -234,13 +244,33 @@ async fn generate_node(
     });
     node.attempt_count += 1;
     node.updated_at = chrono::Utc::now().to_rfc3339();
-    persist_if_current(
+    let answer_draft = AnswerDraft {
+        node_id: node.id.clone(),
+        request_id: node.request_id.clone(),
+        answer_markdown: answer,
+        generated_at: chrono::Utc::now().to_rfc3339(),
+        node_updated_at: node.updated_at.clone(),
+    };
+    if let Err(error) = save_answer_draft(storage.draft_dir, &answer_draft) {
+        return Err(fail_node(
+            &mut node,
+            &error,
+            &node_path,
+            storage.owner,
+            storage.lock_manager,
+            generation_version,
+        ));
+    }
+    if let Err(error) = persist_if_current(
         &node,
         &node_path,
-        owner,
-        lock_manager,
+        storage.owner,
+        storage.lock_manager,
         Some(generation_version),
-    )?;
+    ) {
+        let _ = delete_answer_draft(storage.draft_dir, &node.id);
+        return Err(error);
+    }
 
     Ok(node)
 }
@@ -254,6 +284,20 @@ fn ensure_node_capacity(nodes: &HashMap<String, LearningNode>) -> Result<(), Str
     Ok(())
 }
 
+fn overlay_pending_answers(
+    nodes: &mut HashMap<String, LearningNode>,
+    draft_dir: &Path,
+) -> Result<(), String> {
+    for node in nodes.values_mut() {
+        if let Some(draft) = load_answer_draft(draft_dir, &node.id)? {
+            if draft.request_id == node.request_id {
+                node.answer_markdown = draft.answer_markdown;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Creates a complete session record before starting root-node generation, so
 /// an API failure still leaves a recoverable session and failed node on disk.
 #[tauri::command]
@@ -263,6 +307,7 @@ pub async fn create_learning_session(
     vault_state: State<'_, VaultManagerState>,
     lock_state: State<'_, LockManagerState>,
     operation_state: State<'_, SessionOperationState>,
+    app: AppHandle,
 ) -> Result<CreateLearningSessionResponse, String> {
     let title = request.title.trim();
     let question = request.question.trim();
@@ -275,6 +320,7 @@ pub async fn create_learning_session(
     let request_id = format!("req-{}", uuid::Uuid::new_v4());
     let _operation = operation_state.try_acquire(&session_id)?;
     let vault_path = vault_path(&vault_state)?;
+    let draft_dir = answer_draft_dir(&app)?;
 
     let session = LearningSession::new(session_id.clone(), title.to_string(), node_id.clone());
     let session_path = vault_path.join(format!("session-{session_id}.md"));
@@ -313,9 +359,12 @@ pub async fn create_learning_session(
         messages,
         None,
         true,
-        &vault_path,
-        &owner,
-        &lock_state.manager,
+        GenerationStorage {
+            vault_path: &vault_path,
+            draft_dir: &draft_dir,
+            owner: &owner,
+            lock_manager: &lock_state.manager,
+        },
     )
     .await
     .err();
@@ -335,6 +384,7 @@ pub async fn create_branch(
     vault_state: State<'_, VaultManagerState>,
     lock_state: State<'_, LockManagerState>,
     operation_state: State<'_, SessionOperationState>,
+    app: AppHandle,
 ) -> Result<CreateBranchResponse, String> {
     let (session_id, vault_path) = {
         let manager = vault_state
@@ -351,13 +401,15 @@ pub async fn create_branch(
         (parent.session_id, path)
     };
     let _operation = operation_state.try_acquire(&session_id)?;
+    let draft_dir = answer_draft_dir(&app)?;
 
-    let all_nodes = vault_state
+    let mut all_nodes = vault_state
         .manager
         .lock()
         .map_err(|_| "Vault manager lock is poisoned".to_string())?
         .load_nodes(&session_id)
         .map_err(|error| format!("Failed to load nodes: {error}"))?;
+    overlay_pending_answers(&mut all_nodes, &draft_dir)?;
 
     if let Some(existing) = all_nodes
         .values()
@@ -395,9 +447,12 @@ pub async fn create_branch(
         messages,
         request.temperature,
         true,
-        &vault_path,
-        &owner,
-        &lock_state.manager,
+        GenerationStorage {
+            vault_path: &vault_path,
+            draft_dir: &draft_dir,
+            owner: &owner,
+            lock_manager: &lock_state.manager,
+        },
     )
     .await?;
 
@@ -414,6 +469,7 @@ pub async fn retry_branch(
     vault_state: State<'_, VaultManagerState>,
     lock_state: State<'_, LockManagerState>,
     operation_state: State<'_, SessionOperationState>,
+    app: AppHandle,
 ) -> Result<LearningNode, String> {
     let (mut node, vault_path) = {
         let manager = vault_state
@@ -430,13 +486,15 @@ pub async fn retry_branch(
         (node, path)
     };
     let _operation = operation_state.try_acquire(&node.session_id)?;
+    let draft_dir = answer_draft_dir(&app)?;
 
-    let all_nodes = vault_state
+    let mut all_nodes = vault_state
         .manager
         .lock()
         .map_err(|_| "Vault manager lock is poisoned".to_string())?
         .load_nodes(&node.session_id)
         .map_err(|error| format!("Failed to load nodes: {error}"))?;
+    overlay_pending_answers(&mut all_nodes, &draft_dir)?;
 
     let mut messages = if let Some(parent_id) = &node.parent_id {
         BranchContextBuilder::build_context_with_budget(parent_id, &all_nodes, None)
@@ -455,9 +513,12 @@ pub async fn retry_branch(
         messages,
         None,
         false,
-        &vault_path,
-        &owner,
-        &lock_state.manager,
+        GenerationStorage {
+            vault_path: &vault_path,
+            draft_dir: &draft_dir,
+            owner: &owner,
+            lock_manager: &lock_state.manager,
+        },
     )
     .await
 }
@@ -470,9 +531,11 @@ pub async fn create_root_question(
     vault_state: State<'_, VaultManagerState>,
     lock_state: State<'_, LockManagerState>,
     operation_state: State<'_, SessionOperationState>,
+    app: AppHandle,
 ) -> Result<CreateBranchResponse, String> {
     let _operation = operation_state.try_acquire(&request.session_id)?;
     let vault_path = vault_path(&vault_state)?;
+    let draft_dir = answer_draft_dir(&app)?;
     let nodes = vault_state
         .manager
         .lock()
@@ -502,9 +565,12 @@ pub async fn create_root_question(
         }],
         request.temperature,
         true,
-        &vault_path,
-        &owner,
-        &lock_state.manager,
+        GenerationStorage {
+            vault_path: &vault_path,
+            draft_dir: &draft_dir,
+            owner: &owner,
+            lock_manager: &lock_state.manager,
+        },
     )
     .await?;
 

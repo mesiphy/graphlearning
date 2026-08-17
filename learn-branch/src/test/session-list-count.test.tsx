@@ -55,7 +55,7 @@ describe('SessionList node counts', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText('1 nodes')).not.toBeNull();
+    expect(await screen.findByText('1 个节点')).not.toBeNull();
 
     act(() => {
       useNodeStore.getState().addNode({
@@ -66,6 +66,6 @@ describe('SessionList node counts', () => {
       });
     });
 
-    expect(await screen.findByText('2 nodes')).not.toBeNull();
+    expect(await screen.findByText('2 个节点')).not.toBeNull();
   });
 });

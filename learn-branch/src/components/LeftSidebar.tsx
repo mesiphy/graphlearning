@@ -7,10 +7,13 @@ import SessionList from './SessionList';
 export default function LeftSidebar() {
   return (
     <div className="left-sidebar-wrapper">
-      <FilterBar />
       <div className="session-list-wrapper">
         <SessionList />
       </div>
+      <details className="sidebar-filter-disclosure">
+        <summary>筛选图谱节点</summary>
+        <FilterBar />
+      </details>
     </div>
   );
 }

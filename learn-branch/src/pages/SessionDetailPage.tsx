@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useNavigate, useParams } from 'react-router-dom';
-import ColorLegend from '../components/ColorLegend';
-import GraphCanvas, { type GraphCanvasHandle } from '../components/GraphCanvas';
-import GraphToolbar from '../components/GraphToolbar';
+import AppIcon from '../components/AppIcon';
+import GraphNavigator from '../components/GraphNavigator';
 import LeftSidebar from '../components/LeftSidebar';
 import NodeDetailPanel from '../components/NodeDetailPanel';
 import OrganizeSessionDialog from '../components/OrganizeSessionDialog';
@@ -19,12 +18,13 @@ import { validateSession, type LearningSession } from '../types';
 export default function SessionDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const graphRef = useRef<GraphCanvasHandle>(null);
   const [vaultPath, setVaultPath] = useState('');
   const [session, setSession] = useState<LearningSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [organizerOpen, setOrganizerOpen] = useState(false);
+  const [graphCollapsed, setGraphCollapsed] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const syncError = useVaultSync(vaultPath, id);
 
   const selectSession = useSessionStore((state) => state.selectSession);
@@ -69,7 +69,32 @@ export default function SessionDetailPage() {
     };
   }, [id, loadNodes, navigate, selectSession]);
 
-  if (loading) return <div className="loading-page">Loading session…</div>;
+  if (loading) return <div className="loading-page">正在加载会话…</div>;
+
+  const graphNavigation = currentSessionId ? (
+    graphCollapsed ? (
+      <button
+        type="button"
+        className="graph-rail"
+        onClick={() => setGraphCollapsed(false)}
+        aria-label={`展开图谱，当前 ${nodes.length} 个节点`}
+        title="展开图谱"
+      >
+        <AppIcon name="network" />
+        <span>{nodes.length}</span>
+      </button>
+    ) : (
+      <GraphNavigator
+        nodes={nodes}
+        selectedNodeId={selectedNodeId}
+        onNodeSelect={selectNode}
+        onCollapse={() => setGraphCollapsed(true)}
+        onOrganize={session ? () => setOrganizerOpen(true) : undefined}
+      />
+    )
+  ) : (
+    <div className="empty-graph">未选择会话</div>
+  );
 
   return (
     <div className="session-detail-page">
@@ -78,30 +103,15 @@ export default function SessionDetailPage() {
         onVaultChange={() => setSettingsOpen(true)}
         onSettings={() => setSettingsOpen(true)}
       />
-      <MainLayout leftSidebar={<LeftSidebar />} rightSidebar={<NodeDetailPanel />}>
-        <div className="graph-container">
-          {syncError && <div className="sync-error-banner">Vault sync failed: {syncError}</div>}
-          {currentSessionId ? (
-            <>
-              <GraphCanvas
-                ref={graphRef}
-                nodes={nodes}
-                onNodeSelect={selectNode}
-                selectedNodeId={selectedNodeId}
-              />
-              <GraphToolbar
-                onZoomIn={() => graphRef.current?.zoomIn()}
-                onZoomOut={() => graphRef.current?.zoomOut()}
-                onFitView={() => graphRef.current?.fitView()}
-                onResetLayout={() => graphRef.current?.resetLayout()}
-                onOrganize={session ? () => setOrganizerOpen(true) : undefined}
-              />
-              <ColorLegend />
-            </>
-          ) : (
-            <div className="empty-graph">No session selected</div>
-          )}
-        </div>
+      <MainLayout
+        detailFirst
+        graphCollapsed={graphCollapsed}
+        focusMode={focusMode}
+        leftSidebar={focusMode ? undefined : <LeftSidebar />}
+        rightSidebar={focusMode ? undefined : graphNavigation}
+      >
+        {syncError && <div className="sync-error-banner">Obsidian 同步失败：{syncError}</div>}
+        <NodeDetailPanel isFocusMode={focusMode} onFocusModeChange={setFocusMode} />
       </MainLayout>
 
       <SettingsDialog

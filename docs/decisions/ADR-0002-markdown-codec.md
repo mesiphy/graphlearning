@@ -5,9 +5,12 @@ title: Markdown codec and on-disk schema
 status: accepted
 date: 2026-07-23
 last_reviewed: 2026-07-23
+scope: legacy-obsidian-plugin
 ---
 
 # ADR-0002：Markdown Codec 与磁盘格式
+
+> 当前适用范围：根目录旧版 Obsidian 插件。Tauri 的平铺目录、草稿和恢复路径以 [当前架构](../architecture.md) 及实际 Rust 模型为准。
 
 ## 背景
 
