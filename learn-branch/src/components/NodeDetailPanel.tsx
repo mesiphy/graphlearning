@@ -1,25 +1,162 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import { createChildNode, retryBranch, updateNodeStatus } from '../services/ai';
+import { deleteNodeSubtree, loadAnswerDraft, updateNodeContent } from '../services/nodes';
 import { useNodeStore } from '../stores/nodeStore';
 import { useSessionStore } from '../stores/sessionStore';
-import ReactMarkdown from 'react-markdown';
-import AncestorBreadcrumb from './AncestorBreadcrumb';
-import { CreateBranchDialog } from './CreateBranchDialog';
-import ConflictDialog from './ConflictDialog';
-import { createChildNode, updateNodeStatus, retryBranch } from '../services/ai';
-import type { QuestionType, LearningStatus } from '../types';
+import type { AnswerDraft, LearningNode, LearningStatus, QuestionType } from '../types';
 import '../styles/markdown.css';
+import AncestorBreadcrumb from './AncestorBreadcrumb';
+import AppIcon from './AppIcon';
+import ConflictDialog from './ConflictDialog';
+import { CreateBranchDialog } from './CreateBranchDialog';
+import DeleteNodeDialog from './DeleteNodeDialog';
+import EditNodeDialog from './EditNodeDialog';
 
-/**
- * Node detail panel - shows complete node information (P3-08)
- */
-export default function NodeDetailPanel() {
-  const { nodes, selectedNodeId, loadNodes, setGenerating, isGenerating } = useNodeStore();
-  const { currentSessionId } = useSessionStore();
-  const selectedNode = nodes.find((n) => n.id === selectedNodeId);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+function formatDate(dateStr: string) {
+  return new Date(dateStr).toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function calculateCost(usage: LearningNode['usage'], model: string): string {
+  if (!usage) return 'N/A';
+
+  const pricing: Record<string, { input: number; output: number; cachedInput: number }> = {
+    'deepseek-chat': { input: 0.14, output: 0.28, cachedInput: 0.014 },
+    'deepseek-reasoner': { input: 0.55, output: 2.19, cachedInput: 0.055 },
+  };
+  const modelPricing = pricing[model] || pricing['deepseek-chat'];
+  const inputTokens = usage.cacheMissTokens ?? usage.promptTokens;
+  const cachedTokens = usage.cacheHitTokens ?? 0;
+  const totalCost =
+    (inputTokens / 1_000_000) * modelPricing.input +
+    (cachedTokens / 1_000_000) * modelPricing.cachedInput +
+    (usage.completionTokens / 1_000_000) * modelPricing.output;
+
+  return totalCost < 0.0001 ? '< $0.0001' : `$${totalCost.toFixed(4)}`;
+}
+
+function countDescendants(nodeId: string, nodes: LearningNode[]): number {
+  const visited = new Set<string>([nodeId]);
+  const pending = [nodeId];
+  let count = 0;
+
+  while (pending.length > 0) {
+    const parentId = pending.pop();
+    for (const node of nodes) {
+      if (node.parentId === parentId && !visited.has(node.id)) {
+        visited.add(node.id);
+        pending.push(node.id);
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
+
+const questionTypeLabels: Record<QuestionType, string> = {
+  root: '根节点',
+  prerequisite: '前置知识',
+  clarification: '澄清问题',
+  deepening: '深化理解',
+  application: '应用场景',
+  challenge: '挑战问题',
+};
+
+interface NodeDetailPanelProps {
+  isFocusMode?: boolean;
+  onFocusModeChange?: (isFocusMode: boolean) => void;
+}
+
+/** Node detail panel with review, editing, branch deletion, and expanded reading. */
+export default function NodeDetailPanel({
+  isFocusMode,
+  onFocusModeChange,
+}: NodeDetailPanelProps = {}) {
+  const nodes = useNodeStore((state) => state.nodes);
+  const selectedNodeId = useNodeStore((state) => state.selectedNodeId);
+  const loadNodes = useNodeStore((state) => state.loadNodes);
+  const selectNode = useNodeStore((state) => state.selectNode);
+  const updateNode = useNodeStore((state) => state.updateNode);
+  const setGenerating = useNodeStore((state) => state.setGenerating);
+  const isGenerating = useNodeStore((state) => state.isGenerating);
+  const currentSessionId = useSessionStore((state) => state.currentSessionId);
+  const selectedNode = nodes.find((node) => node.id === selectedNodeId);
+  const draftNodeId = selectedNode?.id;
+  const draftNodeUpdatedAt = selectedNode?.updatedAt;
+
+  const [branchDialogOpen, setBranchDialogOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [localFocusMode, setLocalFocusMode] = useState(false);
+  const [answerDraft, setAnswerDraft] = useState<AnswerDraft | null>(null);
+  const [draftLoading, setDraftLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
+  const expanded = isFocusMode ?? localFocusMode;
+
+  const setExpanded = useCallback(
+    (nextValue: boolean) => {
+      if (onFocusModeChange) {
+        onFocusModeChange(nextValue);
+      } else {
+        setLocalFocusMode(nextValue);
+      }
+    },
+    [onFocusModeChange]
+  );
+
+  useEffect(() => {
+    setBranchDialogOpen(false);
+    setEditorOpen(false);
+    setDeleteDialogOpen(false);
+    setExpanded(false);
+    setError(null);
+  }, [selectedNodeId, setExpanded]);
+
+  useEffect(() => {
+    if (!draftNodeId) {
+      setAnswerDraft(null);
+      setDraftLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setAnswerDraft(null);
+    setDraftLoading(true);
+    void loadAnswerDraft(draftNodeId)
+      .then((draft) => {
+        if (!cancelled) setAnswerDraft(draft);
+      })
+      .catch((cause) => {
+        if (!cancelled) {
+          setError(cause instanceof Error ? cause.message : '无法读取 AI 草稿');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDraftLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftNodeId, draftNodeUpdatedAt]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && expanded && !editorOpen && !deleteDialogOpen) {
+        setExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [deleteDialogOpen, editorOpen, expanded, setExpanded]);
 
   const captureError = (cause: unknown, fallback: string) => {
     const message = cause instanceof Error ? cause.message : String(cause || fallback);
@@ -34,54 +171,13 @@ export default function NodeDetailPanel() {
     return (
       <div className="node-detail-panel empty">
         <div className="empty-state">
-          <p>选择一个节点查看详情</p>
+          <AppIcon name="network" size={32} />
+          <h2>选择一个节点开始阅读</h2>
+          <p>从右侧图谱选择节点，问题与回答会显示在中央。</p>
         </div>
       </div>
     );
   }
-
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
-  const calculateCost = (usage: typeof selectedNode.usage, model: string): string => {
-    if (!usage) return 'N/A';
-
-    // DeepSeek pricing (as of 2024, in USD per million tokens)
-    // Reference: https://platform.deepseek.com/api-docs/pricing/
-    const pricing: Record<string, { input: number; output: number; cachedInput: number }> = {
-      'deepseek-chat': { input: 0.14, output: 0.28, cachedInput: 0.014 },
-      'deepseek-reasoner': { input: 0.55, output: 2.19, cachedInput: 0.055 },
-    };
-
-    const modelPricing = pricing[model] || pricing['deepseek-chat'];
-
-    // Calculate costs
-    const inputTokens = usage.cacheMissTokens ?? usage.promptTokens;
-    const cachedTokens = usage.cacheHitTokens ?? 0;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const cachedCost = (cachedTokens / 1_000_000) * modelPricing.cachedInput;
-    const outputCost = (usage.completionTokens / 1_000_000) * modelPricing.output;
-
-    const totalCost = inputCost + cachedCost + outputCost;
-
-    // Format as USD with appropriate precision
-    if (totalCost < 0.0001) {
-      return `< $0.0001`;
-    } else if (totalCost < 0.01) {
-      return `$${totalCost.toFixed(4)}`;
-    } else {
-      return `$${totalCost.toFixed(4)}`;
-    }
-  };
 
   const handleCreateBranch = async (
     question: string,
@@ -89,8 +185,7 @@ export default function NodeDetailPanel() {
     model: string,
     thinkingEnabled: boolean
   ) => {
-    if (!selectedNode || !currentSessionId) return;
-
+    if (!currentSessionId) return;
     const parentNodeId = selectedNode.id;
     setError(null);
 
@@ -99,153 +194,212 @@ export default function NodeDetailPanel() {
       const response = await createChildNode(parentNodeId, question, questionType, model, {
         thinkingEnabled,
       });
-
-      // Reload nodes to get the new branch
       await loadNodes(currentSessionId);
-
-      console.log('Branch created successfully:', response);
-    } catch (err) {
-      const message = captureError(err, 'Failed to create branch');
-      // The backend persists a failed child node before returning generation
-      // errors. Reload so the recoverable node is immediately visible.
+      selectNode(response.nodeId);
+    } catch (cause) {
+      const message = captureError(cause, '创建分支失败');
       await loadNodes(currentSessionId);
-      console.error('Failed to create branch:', err);
       throw new Error(message);
     } finally {
       setGenerating(parentNodeId, false);
     }
   };
 
-  const isCreatingBranch = selectedNode ? isGenerating(selectedNode.id) : false;
-
-  const handleStatusChange = async (newStatus: LearningStatus) => {
-    if (!selectedNode || !currentSessionId || isUpdatingStatus) return;
-
-    setIsUpdatingStatus(true);
+  const handleStatusChange = async (learningStatus: LearningStatus) => {
+    if (!currentSessionId || isUpdating) return;
+    setIsUpdating(true);
     setError(null);
-
     try {
-      await updateNodeStatus(selectedNode.id, {
-        learningStatus: newStatus,
-      });
-
-      // Reload nodes to get updated data
-      await loadNodes(currentSessionId);
-    } catch (err) {
-      captureError(err, 'Failed to update status');
-      console.error('Failed to update status:', err);
+      const updated = await updateNodeStatus(selectedNode.id, { learningStatus });
+      updateNode(updated.id, updated);
+    } catch (cause) {
+      captureError(cause, '更新学习状态失败');
     } finally {
-      setIsUpdatingStatus(false);
+      setIsUpdating(false);
     }
   };
 
-  const handleTypeChange = async (newType: QuestionType) => {
-    if (!selectedNode || !currentSessionId || isUpdatingStatus) return;
-
-    setIsUpdatingStatus(true);
+  const handleTypeChange = async (questionType: QuestionType) => {
+    if (!currentSessionId || isUpdating) return;
+    setIsUpdating(true);
     setError(null);
-
     try {
-      await updateNodeStatus(selectedNode.id, {
-        questionType: newType,
-      });
-
-      // Reload nodes to get updated data
-      await loadNodes(currentSessionId);
-    } catch (err) {
-      captureError(err, 'Failed to update type');
-      console.error('Failed to update type:', err);
+      const updated = await updateNodeStatus(selectedNode.id, { questionType });
+      updateNode(updated.id, updated);
+    } catch (cause) {
+      captureError(cause, '更新问题类型失败');
     } finally {
-      setIsUpdatingStatus(false);
+      setIsUpdating(false);
     }
   };
 
   const handleRetry = async () => {
-    if (!selectedNode || !currentSessionId || isUpdatingStatus) return;
-
-    setIsUpdatingStatus(true);
+    if (!currentSessionId || isUpdating) return;
+    setIsUpdating(true);
     setError(null);
-
     try {
       await retryBranch(selectedNode.id);
-
-      // Reload nodes to get updated data
       await loadNodes(currentSessionId);
-    } catch (err) {
-      captureError(err, 'Failed to retry');
-      console.error('Failed to retry:', err);
+    } catch (cause) {
+      captureError(cause, '重新生成失败');
+      await loadNodes(currentSessionId);
     } finally {
-      setIsUpdatingStatus(false);
+      setIsUpdating(false);
     }
   };
 
-  return (
-    <div className="node-detail-panel">
-      <div className="panel-header">
-        <h3>节点详情</h3>
-      </div>
+  const handleSave = async (question: string, answerMarkdown: string) => {
+    if (!currentSessionId) return;
+    setError(null);
+    try {
+      const updated = await updateNodeContent(selectedNode, question, answerMarkdown);
+      updateNode(updated.id, updated);
+      setAnswerDraft(null);
+      setEditorOpen(false);
+      await loadNodes(currentSessionId);
+    } catch (cause) {
+      captureError(cause, '保存节点失败');
+      throw cause;
+    }
+  };
 
-      <div className="panel-content">
-        {/* Ancestor Path */}
+  const handleDelete = async () => {
+    if (!currentSessionId || !selectedNode.parentId) return;
+    const parentId = selectedNode.parentId;
+    setError(null);
+    try {
+      await deleteNodeSubtree(selectedNode.id);
+      setDeleteDialogOpen(false);
+      await loadNodes(currentSessionId);
+      selectNode(parentId);
+    } catch (cause) {
+      captureError(cause, '删除分支失败');
+      throw cause;
+    }
+  };
+
+  const isCreatingBranch = isGenerating(selectedNode.id);
+  const displayedAnswer = answerDraft?.answerMarkdown ?? selectedNode.answerMarkdown;
+  const pendingReview = answerDraft !== null;
+  const descendantCount = countDescendants(selectedNode.id, nodes);
+
+  return (
+    <div className={`node-detail-panel${expanded ? ' expanded' : ''}`}>
+      <div className="panel-content detail-workspace">
+        <header className="node-detail-header">
+          <div className="node-detail-heading">
+            <div className="workspace-heading-row">
+              <p className="workspace-label">节点详情 · 主工作区</p>
+              {pendingReview && <span className="draft-status-dot">AI 草稿待审核</span>}
+            </div>
+            <h2>{selectedNode.question}</h2>
+          </div>
+          <div className="node-detail-header-actions">
+            <button
+              type="button"
+              className="workspace-action secondary"
+              onClick={() => setBranchDialogOpen(true)}
+              disabled={isCreatingBranch || isUpdating}
+            >
+              <AppIcon name="branch" />
+              {isCreatingBranch ? '创建中...' : '创建分支'}
+            </button>
+            <button
+              type="button"
+              className="workspace-action primary"
+              onClick={() => setEditorOpen(true)}
+              disabled={
+                draftLoading || isUpdating || selectedNode.generationStatus === 'generating'
+              }
+            >
+              <AppIcon name="edit" />
+              {pendingReview ? '审核并编辑' : '编辑节点'}
+            </button>
+          </div>
+        </header>
+
         <AncestorBreadcrumb nodeId={selectedNode.id} />
 
-        {/* Question Section */}
-        <section className="detail-section">
-          <h4 className="section-title">问题</h4>
-          <div className="question-text">{selectedNode.question}</div>
-        </section>
-
-        {/* Answer Section */}
-        <section className="detail-section">
-          <h4 className="section-title">回答</h4>
-
-          {/* Show error if generation failed */}
-          {selectedNode.generationStatus === 'failed' && selectedNode.lastError && (
-            <div
-              style={{
-                padding: '12px',
-                marginBottom: '12px',
-                borderRadius: '8px',
-                backgroundColor: '#7f1d1d',
-                border: '1px solid #dc2626',
-                color: '#fecaca',
-                fontSize: '14px',
-              }}
-            >
-              <div style={{ fontWeight: '600', marginBottom: '4px' }}>生成失败</div>
-              <div>{selectedNode.lastError}</div>
-              <div style={{ marginTop: '8px', fontSize: '12px', color: '#fca5a5' }}>
-                尝试次数: {selectedNode.attemptCount}
-              </div>
+        {pendingReview && (
+          <div className="draft-review-banner" role="status">
+            <div>
+              <strong>这是 AI 初版草稿</strong>
+              <p>当前只保存在 LearnBranch 应用数据中，尚未写入 Obsidian。</p>
             </div>
-          )}
-
-          <div className="answer-content markdown-body">
-            <ReactMarkdown>{selectedNode.answerMarkdown}</ReactMarkdown>
+            <button type="button" onClick={() => setEditorOpen(true)}>
+              审核并保存
+            </button>
           </div>
-        </section>
+        )}
 
-        {/* Metadata Section */}
-        <section className="detail-section metadata">
-          <h4 className="section-title">元数据</h4>
+        {error && <div className="error-message workspace-error">{error}</div>}
+
+        <div className="node-content-stack">
+          <section className="detail-section question-section">
+            <div className="content-label-row">
+              <h3>问题</h3>
+              <span className="question-type-label">
+                {questionTypeLabels[selectedNode.questionType]}
+              </span>
+            </div>
+            <div className="question-text">{selectedNode.question}</div>
+          </section>
+
+          <section className="detail-section answer-section">
+            <div className="content-label-row">
+              <h3>{pendingReview ? 'AI 草稿回答' : '已确认回答'}</h3>
+              {!pendingReview && displayedAnswer.trim() && (
+                <span className="obsidian-sync-status">
+                  <AppIcon name="check" size={15} />
+                  已同步 Obsidian
+                </span>
+              )}
+              {!expanded && displayedAnswer.length > 600 && (
+                <button
+                  type="button"
+                  className="text-button answer-expand-button"
+                  onClick={() => setExpanded(true)}
+                  aria-label="展开阅读"
+                >
+                  专注阅读
+                </button>
+              )}
+            </div>
+
+            {selectedNode.generationStatus === 'failed' && selectedNode.lastError && (
+              <div className="generation-error">
+                <strong>生成失败</strong>
+                <span>{selectedNode.lastError}</span>
+                <small>尝试次数：{selectedNode.attemptCount}</small>
+              </div>
+            )}
+
+            {draftLoading ? (
+              <div className="answer-placeholder">正在读取回答...</div>
+            ) : displayedAnswer.trim() ? (
+              <div className="answer-content markdown-body">
+                <ReactMarkdown>{displayedAnswer}</ReactMarkdown>
+              </div>
+            ) : (
+              <div className="answer-placeholder">
+                {selectedNode.generationStatus === 'generating'
+                  ? 'AI 正在生成回答...'
+                  : '尚无已保存回答'}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <details className="metadata-disclosure">
+          <summary>节点元数据</summary>
           <div className="metadata-grid">
             <div className="metadata-item">
               <span className="metadata-label">类型</span>
               <select
                 className="metadata-select"
                 value={selectedNode.questionType}
-                onChange={(e) => handleTypeChange(e.target.value as QuestionType)}
-                disabled={isUpdatingStatus}
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid #334155',
-                  backgroundColor: '#1e293b',
-                  color: '#e2e8f0',
-                  fontSize: '14px',
-                  cursor: isUpdatingStatus ? 'not-allowed' : 'pointer',
-                  opacity: isUpdatingStatus ? 0.6 : 1,
-                }}
+                onChange={(event) => handleTypeChange(event.target.value as QuestionType)}
+                disabled={isUpdating}
               >
                 <option value="root">根节点</option>
                 <option value="prerequisite">前置知识</option>
@@ -260,18 +414,8 @@ export default function NodeDetailPanel() {
               <select
                 className="metadata-select"
                 value={selectedNode.learningStatus}
-                onChange={(e) => handleStatusChange(e.target.value as LearningStatus)}
-                disabled={isUpdatingStatus}
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid #334155',
-                  backgroundColor: '#1e293b',
-                  color: '#e2e8f0',
-                  fontSize: '14px',
-                  cursor: isUpdatingStatus ? 'not-allowed' : 'pointer',
-                  opacity: isUpdatingStatus ? 0.6 : 1,
-                }}
+                onChange={(event) => handleStatusChange(event.target.value as LearningStatus)}
+                disabled={isUpdating}
               >
                 <option value="todo">待学习</option>
                 <option value="exploring">探索中</option>
@@ -286,10 +430,6 @@ export default function NodeDetailPanel() {
             <div className="metadata-item">
               <span className="metadata-label">创建时间</span>
               <span className="metadata-value">{formatDate(selectedNode.createdAt)}</span>
-            </div>
-            <div className="metadata-item">
-              <span className="metadata-label">更新时间</span>
-              <span className="metadata-value">{formatDate(selectedNode.updatedAt)}</span>
             </div>
             {selectedNode.usage && (
               <>
@@ -321,16 +461,8 @@ export default function NodeDetailPanel() {
                     </span>
                   </div>
                 )}
-                {selectedNode.usage.reasoningTokens !== undefined && (
-                  <div className="metadata-item">
-                    <span className="metadata-label">Reasoning Tokens</span>
-                    <span className="metadata-value">
-                      {selectedNode.usage.reasoningTokens.toLocaleString()}
-                    </span>
-                  </div>
-                )}
                 <div className="metadata-item">
-                  <span className="metadata-label">Estimated Cost</span>
+                  <span className="metadata-label">预估费用</span>
                   <span className="metadata-value">
                     {calculateCost(selectedNode.usage, selectedNode.model)}
                   </span>
@@ -338,69 +470,67 @@ export default function NodeDetailPanel() {
               </>
             )}
           </div>
-        </section>
+        </details>
 
-        {/* Actions Section */}
-        <section className="detail-section actions">
-          <h4 className="section-title">操作</h4>
-
-          {error && (
-            <div
-              className="error-message"
-              style={{
-                padding: '12px',
-                marginBottom: '12px',
-                borderRadius: '8px',
-                backgroundColor: '#dc2626',
-                color: 'white',
-                fontSize: '14px',
-              }}
-            >
-              {error}
-            </div>
-          )}
-
-          <div className="action-buttons">
+        <footer className="node-detail-footer">
+          <span>更新于 {formatDate(selectedNode.updatedAt)}</span>
+          <div className="node-detail-footer-actions">
             {selectedNode.generationStatus === 'failed' && (
               <button
-                className="action-button secondary"
+                type="button"
+                className="workspace-action danger"
                 onClick={handleRetry}
-                disabled={isUpdatingStatus}
-                style={{
-                  backgroundColor: '#dc2626',
-                  color: 'white',
-                }}
+                disabled={isUpdating}
               >
-                <span className="icon">🔄</span>
-                {isUpdatingStatus ? '重试中...' : '重试生成'}
+                {isUpdating ? '重试中...' : '重试生成'}
               </button>
             )}
             <button
-              className="action-button secondary"
-              onClick={() => setIsDialogOpen(true)}
-              disabled={isCreatingBranch}
+              type="button"
+              className="workspace-action danger"
+              onClick={() => setDeleteDialogOpen(true)}
+              disabled={!selectedNode.parentId || isUpdating || isCreatingBranch}
+              title={selectedNode.parentId ? '删除当前分支' : '根节点不能在这里删除'}
             >
-              <span className="icon">🌳</span>
-              {isCreatingBranch ? '创建中...' : '创建分支'}
+              <AppIcon name="trash" />
+              {selectedNode.parentId ? '删除分支' : '根节点不可删除'}
             </button>
-            <button className="action-button secondary" disabled>
-              <span className="icon">✏️</span>
-              编辑
-            </button>
-            <button className="action-button secondary" disabled>
-              <span className="icon">🗑️</span>
-              删除
+            <button
+              type="button"
+              className="workspace-action secondary"
+              onClick={() => setExpanded(!expanded)}
+              aria-pressed={expanded}
+              aria-label={expanded ? '退出展开阅读' : '展开阅读'}
+            >
+              <AppIcon name={expanded ? 'minimize' : 'maximize'} />
+              {expanded ? '退出专注' : '专注阅读'}
             </button>
           </div>
-        </section>
+        </footer>
       </div>
 
-      {/* Create Branch Dialog */}
       <CreateBranchDialog
-        isOpen={isDialogOpen}
-        onClose={() => setIsDialogOpen(false)}
+        isOpen={branchDialogOpen}
+        onClose={() => setBranchDialogOpen(false)}
         onSubmit={handleCreateBranch}
       />
+      {editorOpen && (
+        <EditNodeDialog
+          node={selectedNode}
+          initialAnswer={displayedAnswer}
+          isPendingDraft={pendingReview}
+          onClose={() => setEditorOpen(false)}
+          onSave={handleSave}
+        />
+      )}
+      {deleteDialogOpen && selectedNode.parentId && (
+        <DeleteNodeDialog
+          question={selectedNode.question}
+          descendantCount={descendantCount}
+          onClose={() => setDeleteDialogOpen(false)}
+          onConfirm={handleDelete}
+        />
+      )}
       {conflictMessage && currentSessionId && (
         <ConflictDialog
           message={conflictMessage}

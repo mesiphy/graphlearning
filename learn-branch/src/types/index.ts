@@ -82,6 +82,21 @@ export const LearningNodeSchema = z.object({
 
 export type LearningNode = z.infer<typeof LearningNodeSchema>;
 
+export const AnswerDraftSchema = z.object({
+  nodeId: z.string(),
+  requestId: z.string().nullable().optional(),
+  answerMarkdown: z.string(),
+  generatedAt: z.string(),
+  nodeUpdatedAt: z.string(),
+});
+export type AnswerDraft = z.infer<typeof AnswerDraftSchema>;
+
+export const DeleteNodeResponseSchema = z.object({
+  deletedNodeIds: z.array(z.string()),
+  trashPath: z.string(),
+});
+export type DeleteNodeResponse = z.infer<typeof DeleteNodeResponseSchema>;
+
 // ============================================================================
 // Helper Functions
 // ============================================================================

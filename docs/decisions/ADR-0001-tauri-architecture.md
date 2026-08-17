@@ -1,5 +1,7 @@
 # ADR-0001: 采用 Tauri 独立应用架构替代 Obsidian 插件
 
+> 当前适用范围：本文保留选择 Tauri 的架构方向。React 版本、编辑器选型、数据路径和阶段安排属于当时方案，当前实现以 [架构文档](../architecture.md) 和 [ADR-0005](ADR-0005-tauri-primary.md) 为准。
+
 ## 状态
 
 **已接受** - 2026-08-12
@@ -298,9 +300,9 @@ Obsidian 设置 → 第三方插件 → 搜索 → 安装 → 启用
 
 - [Tauri 官方文档](https://tauri.app/)
 - [Cytoscape.js 官方文档](https://js.cytoscape.org/)
-- [v0.1 产品蓝图](../planning/00-product-mvp-blueprint-v0.1.md)
-- [v0.2 Tauri 架构蓝图](../planning/00-product-mvp-blueprint-v0.2-tauri.md)
-- [设计草图](../design/sketches/ChatGPT%20Image%202026年8月10日%2014_35_39%20(1).png)
+- [v0.1 产品蓝图](../archive/obsidian-plugin-0.1/planning/00-product-mvp-blueprint-v0.1.md)
+- [v0.2 Tauri 架构蓝图](../archive/tauri-phase-records/planning/00-product-mvp-blueprint-v0.2-tauri.md)
+- [历史设计草图](../archive/prototype-design/design/sketches/)
 
 ## 作者
 

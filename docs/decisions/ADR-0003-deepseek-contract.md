@@ -5,9 +5,12 @@ title: DeepSeek API contract
 status: accepted
 date: 2026-07-22
 last_reviewed: 2026-07-23
+scope: legacy-obsidian-plugin
 ---
 
 # ADR-0003：DeepSeek API 契约
+
+> 当前适用范围：根目录旧版 Obsidian 插件。Tauri 当前模型名、Rust HTTP 客户端和操作系统凭据库行为以 [当前架构](../architecture.md) 及实际代码为准。
 
 ## 背景
 

@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { invoke } from '@tauri-apps/api/core';
 import NodeDetailPanel from '../components/NodeDetailPanel';
 import { createChildNode } from '../services/ai';
+import { loadAnswerDraft } from '../services/nodes';
 import { useNodeStore } from '../stores/nodeStore';
 import { useSessionStore } from '../stores/sessionStore';
 
@@ -13,9 +14,15 @@ vi.mock('../services/ai', () => ({
   updateNodeStatus: vi.fn(),
   retryBranch: vi.fn(),
 }));
+vi.mock('../services/nodes', () => ({
+  loadAnswerDraft: vi.fn(),
+  updateNodeContent: vi.fn(),
+  deleteNodeSubtree: vi.fn(),
+}));
 
 const invokeMock = vi.mocked(invoke);
 const createChildNodeMock = vi.mocked(createChildNode);
+const loadAnswerDraftMock = vi.mocked(loadAnswerDraft);
 
 const rootNode = {
   schemaVersion: 1 as const,
@@ -38,6 +45,8 @@ describe('NodeDetailPanel branch flow', () => {
   beforeEach(() => {
     invokeMock.mockReset();
     createChildNodeMock.mockReset();
+    loadAnswerDraftMock.mockReset();
+    loadAnswerDraftMock.mockResolvedValue(null);
     useNodeStore.getState().clearNodes();
     useNodeStore.setState({ nodes: [rootNode], selectedNodeId: rootNode.id, error: null });
     useSessionStore.setState({ currentSessionId: rootNode.sessionId });
@@ -54,7 +63,7 @@ describe('NodeDetailPanel branch flow', () => {
     expect(screen.queryByRole('dialog')).not.toBeNull();
 
     await user.type(screen.getByLabelText('分支问题 *'), '从根节点继续学习');
-    await user.click(screen.getByRole('button', { name: '创建分支' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '创建分支' }));
 
     await waitFor(() => {
       expect(createChildNodeMock).toHaveBeenCalledWith(

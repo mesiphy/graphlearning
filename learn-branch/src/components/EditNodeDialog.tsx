@@ -1,0 +1,134 @@
+import { useEffect, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import type { LearningNode } from '../types';
+
+interface EditNodeDialogProps {
+  node: LearningNode;
+  initialAnswer: string;
+  isPendingDraft: boolean;
+  onClose: () => void;
+  onSave: (question: string, answerMarkdown: string) => Promise<void>;
+}
+
+export default function EditNodeDialog({
+  node,
+  initialAnswer,
+  isPendingDraft,
+  onClose,
+  onSave,
+}: EditNodeDialogProps) {
+  const [question, setQuestion] = useState(node.question);
+  const [answerMarkdown, setAnswerMarkdown] = useState(initialAnswer);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setQuestion(node.question);
+    setAnswerMarkdown(initialAnswer);
+    setError(null);
+  }, [initialAnswer, node.id, node.question]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, saving]);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!question.trim() || saving) return;
+
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(question.trim(), answerMarkdown);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '保存节点失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="dialog-overlay"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) onClose();
+      }}
+    >
+      <div className="dialog-content node-editor-dialog" role="dialog" aria-modal="true">
+        <form onSubmit={handleSubmit}>
+          <div className="dialog-header">
+            <div>
+              <h2>{isPendingDraft ? '审核 AI 草稿' : '编辑节点'}</h2>
+              <p className="dialog-subtitle">
+                {isPendingDraft
+                  ? '此回答尚未写入 Obsidian，确认保存后才会成为笔记正文。'
+                  : '保存后将更新 Obsidian 中对应的节点笔记。'}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="close-button"
+              onClick={onClose}
+              disabled={saving}
+              aria-label="关闭编辑器"
+            >
+              ×
+            </button>
+          </div>
+
+          <div className="dialog-body node-editor-body">
+            {error && <div className="error-message">{error}</div>}
+            <div className="form-group node-question-editor">
+              <label htmlFor="node-question">问题</label>
+              <textarea
+                id="node-question"
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                disabled={saving}
+                rows={3}
+                autoFocus
+              />
+            </div>
+
+            <div className="node-answer-editor-grid">
+              <div className="node-editor-pane">
+                <label htmlFor="node-answer">Markdown 回答</label>
+                <textarea
+                  id="node-answer"
+                  value={answerMarkdown}
+                  onChange={(event) => setAnswerMarkdown(event.target.value)}
+                  disabled={saving}
+                  spellCheck="false"
+                />
+              </div>
+              <div className="node-editor-pane">
+                <span className="node-editor-label">实时预览</span>
+                <div className="node-editor-preview markdown-body">
+                  {answerMarkdown.trim() ? (
+                    <ReactMarkdown>{answerMarkdown}</ReactMarkdown>
+                  ) : (
+                    <p className="empty-preview">回答为空</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="dialog-footer">
+            <button type="button" onClick={onClose} disabled={saving}>
+              取消
+            </button>
+            <button type="submit" className="primary-button" disabled={!question.trim() || saving}>
+              {saving ? '保存中...' : '保存到 Obsidian'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

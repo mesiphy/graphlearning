@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { createBranch, createLearningSession, retryBranch } from '../services/ai';
 import { getConfig } from '../services/config';
+import { deleteNodeSubtree, loadAnswerDraft, updateNodeContent } from '../services/nodes';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
@@ -96,5 +97,46 @@ describe('Tauri IPC contracts', () => {
     const config = await getConfig();
     expect(config.apiKeyConfigured).toBe(true);
     expect(config).not.toHaveProperty('deepseekApiKey');
+  });
+
+  it('loads an app-local answer draft without sending note content', async () => {
+    invokeMock.mockResolvedValue({
+      nodeId: node.id,
+      requestId: node.requestId,
+      answerMarkdown: 'AI draft',
+      generatedAt: '2026-08-16T00:00:00Z',
+      nodeUpdatedAt: node.updatedAt,
+    });
+
+    await loadAnswerDraft(node.id);
+    expect(invokeMock).toHaveBeenCalledWith('load_answer_draft', { nodeId: node.id });
+  });
+
+  it('sends the opened node snapshot when committing edited content', async () => {
+    invokeMock.mockResolvedValue({ ...node, answerMarkdown: 'Reviewed answer' });
+
+    await updateNodeContent(node, 'Question?', 'Reviewed answer');
+    expect(invokeMock).toHaveBeenCalledWith('update_node_content', {
+      nodeId: node.id,
+      question: 'Question?',
+      answerMarkdown: 'Reviewed answer',
+      expectedQuestion: node.question,
+      expectedAnswerMarkdown: node.answerMarkdown,
+      expectedUpdatedAt: node.updatedAt,
+      owner: 'learnbranch-frontend',
+    });
+  });
+
+  it('deletes a branch through the recoverable subtree command', async () => {
+    invokeMock.mockResolvedValue({
+      deletedNodeIds: ['node-2'],
+      trashPath: '.learnbranch-trash/recovery',
+    });
+
+    await deleteNodeSubtree('node-2');
+    expect(invokeMock).toHaveBeenCalledWith('delete_node_subtree', {
+      nodeId: 'node-2',
+      owner: 'learnbranch-frontend',
+    });
   });
 });

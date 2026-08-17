@@ -1,5 +1,6 @@
 import { useNodeStore } from '../stores/nodeStore';
 import { LearningNode } from '../types';
+import AppIcon from './AppIcon';
 
 interface AncestorBreadcrumbProps {
   nodeId: string;
@@ -29,10 +30,15 @@ export default function AncestorBreadcrumb({ nodeId }: AncestorBreadcrumbProps) 
             onClick={() => handleNodeClick(node)}
             title={node.question}
           >
-            {node.questionType === 'root' ? '🌳' : '📄'} {node.question.slice(0, 20)}
+            <AppIcon name={node.questionType === 'root' ? 'network' : 'branch'} size={14} />
+            {node.question.slice(0, 20)}
             {node.question.length > 20 ? '...' : ''}
           </button>
-          {index < path.length - 1 && <span className="breadcrumb-separator">→</span>}
+          {index < path.length - 1 && (
+            <span className="breadcrumb-separator">
+              <AppIcon name="chevron-right" size={13} />
+            </span>
+          )}
         </span>
       ))}
     </div>

@@ -1,0 +1,166 @@
+# LearnBranch 当前架构
+
+> 更新日期：2026-08-17
+> 适用范围：`learn-branch/` Tauri 桌面主线
+
+本文描述当前代码，而不是归档蓝图中的目标架构。
+
+## 1. 总体结构
+
+```text
+React 19 + TypeScript + Zustand + Cytoscape.js
+                    │
+                    │ Tauri invoke / event
+                    ▼
+          Tauri 2 + Rust commands
+                    │
+        ┌───────────┼───────────────┐
+        ▼           ▼               ▼
+  Markdown Vault  DeepSeek API  操作系统凭据库
+```
+
+- React 负责路由、会话列表、节点详情、图谱、编辑和对话框。
+- Zustand 保存会话、节点和 UI 选择状态。
+- 前端服务层封装 Tauri Command 参数，并用 Zod 校验后端响应。
+- Rust 负责配置、Vault 读写、Markdown/YAML 编解码、DeepSeek 请求、文件监听、并发锁、冲突保护和总结渲染。
+- AI 请求由桌面后端直接发往 DeepSeek；项目没有中转服务或遥测后端。
+
+## 2. 代码入口
+
+```text
+learn-branch/
+├─ src/
+│  ├─ components/       页面内组件、图谱、编辑与确认对话框
+│  ├─ hooks/            Vault 文件监听
+│  ├─ layouts/          三区域和聚焦模式布局
+│  ├─ pages/            欢迎页、会话列表、会话详情
+│  ├─ routes/           React Router
+│  ├─ services/         Tauri IPC 封装
+│  ├─ stores/           Zustand 状态
+│  ├─ test/             Vitest 组件与契约测试
+│  └─ types/            Zod Schema 与 TypeScript 类型
+└─ src-tauri/
+   └─ src/
+      ├─ commands/      Tauri Command 边界
+      ├─ config/        Tauri Store 和系统凭据库
+      ├─ markdown/      Markdown/YAML 解析与写入
+      ├─ models/        Rust Session、Node、LearningMap
+      ├─ services/      DeepSeek、草稿、上下文、整理
+      └─ vault/         路径、监听、锁和冲突检测
+```
+
+旧版 Obsidian 插件代码仍位于仓库根目录。当前不移动源码目录，以避免把文档治理与代码迁移混在一起。
+
+## 3. IPC 边界
+
+主要命令分为五组：
+
+- 配置：读取普通配置、选择 Vault、设置或清除 API Key。
+- 会话和节点：扫描、加载、计数、保存、状态更新、内容编辑与删除。
+- AI：创建会话和根问题、创建分支、重试。
+- Vault：文件监听、版本检查、锁和冲突处理。
+- 整理：生成结构化学习地图并写出 Markdown 总结。
+
+前端不应直接猜测 Rust 返回结构。所有核心响应都经 `src/types/index.ts` 的 Zod Schema 解析。
+
+## 4. Tauri 磁盘布局
+
+用户选择的目录是当前 Tauri 数据根目录：
+
+```text
+<tauri-vault>/
+├─ session-<sessionId>.md
+├─ node-<nodeId>.md
+├─ node-<nodeId>.md
+├─ outputs/
+│  ├─ summary-<sessionId>-<timestamp>.md
+│  └─ _failed/
+└─ .learnbranch-trash/
+   └─ <timestamp>-<branchRootId>/
+      └─ node-<nodeId>.md
+```
+
+Session 和 Node 使用 YAML frontmatter 保存结构化字段，节点 Markdown 正文保存已确认回答。当前 Schema 版本为 1。
+
+### AI 回答草稿
+
+节点的问题和生成状态会进入 Vault，但 AI 初版回答不会在生成成功后直接成为节点正文。回答草稿保存在 Tauri 应用数据目录下的 `answer-drafts/` JSON 文件中：
+
+```text
+<app-data>/answer-drafts/node-<nodeId>.json
+```
+
+用户在编辑器中确认后，Rust 才把修改后的问题和回答写入 `node-*.md`，随后删除应用数据目录中的草稿。
+
+### 删除与恢复
+
+删除非根分支时，Rust 先计算整棵子树并检查文件版本，再把节点文件移动到 `.learnbranch-trash/`。发生部分失败时会尝试回滚已经移动的文件。根节点删除被后端拒绝。
+
+## 5. 与旧插件的兼容边界
+
+旧版 Obsidian 插件采用每会话独立目录：
+
+```text
+<obsidian-vault>/<session-folder>/
+├─ session.md
+├─ nodes/
+├─ outputs/
+└─ canvases/
+```
+
+两套实现虽然都使用 Markdown 和相近字段，但目录规则、部分字段及更新策略不同。当前不存在受支持的自动导入或双向同步：
+
+- 不要让两套应用写入同一个会话目录。
+- 不要靠移动文件名把旧插件数据伪装成 Tauri 数据。
+- 迁移前应完整备份原目录。
+- 旧数据导入工具是主线公开分发前的待办。
+
+## 6. 配置与安全
+
+- `vault_path`、主题和最近会话等普通配置保存在 Tauri Store 的 `config.json`。
+- DeepSeek API Key 存在操作系统凭据库，服务标识为 `com.learnbranch.desktop`。
+- `get_config` 只返回 `apiKeyConfigured`，不返回 API Key。
+- 历史可逆编码 Key 若仍存在于普通配置中，会被删除而不是迁移。
+- 草稿、失败整理输出和 Vault 正文可能包含用户学习内容，不能作为普通日志或公共测试证据。
+
+## 7. 并发与冲突保护
+
+- 同一会话的生成和整理操作串行化，不同会话可以并行。
+- 分支请求带 `requestId`；迟到响应不得覆盖更新的请求。
+- 单会话最多 50 个节点。
+- 文件写入前同时检查文件版本和节点快照。
+- 编辑器保存会核对 `updatedAt`、问题和回答；外部修改后停止覆盖并要求重新加载。
+- Vault 监听事件在前端合并刷新，组件卸载时停止监听。
+
+## 8. 当前界面布局
+
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ 顶栏：应用 / 当前 Vault / 设置                               │
+├──────────────┬──────────────────────────────┬────────────────┤
+│ 会话列表      │ 节点详情主工作区              │ 紧凑图谱导航    │
+│ 210–250 px   │ 自适应宽度                    │ 270–330 px     │
+│ 搜索、过滤    │ 问题、回答、元数据、操作       │ 缩放、布局、整理 │
+└──────────────┴──────────────────────────────┴────────────────┘
+```
+
+- 图谱折叠后保留 48 px 导航栏。
+- 聚焦模式只显示节点详情。
+- 回答正文最大阅读宽度受控，长 Markdown、代码块和表格在中央区域滚动。
+- 编辑器在宽屏使用 Markdown/预览双栏，较窄窗口改为上下排列。
+- 840 px 以下压缩会话栏和图谱；680 px 以下隐藏辅助栏，只保留详情主区。
+- Tauri 窗口默认 1280×800，最小 960×640。
+
+## 9. 当前技术基线
+
+| 层 | 当前实现 |
+| --- | --- |
+| 桌面框架 | Tauri 2 |
+| UI | React 19、React Router 7 |
+| 构建 | Vite 7、TypeScript 5.8 |
+| 状态与校验 | Zustand 5、Zod 4 |
+| 图谱 | Cytoscape.js 3 |
+| 后端 | Rust、serde、reqwest、notify |
+| 测试 | Vitest、Rust test、Clippy、rustfmt |
+
+依赖版本以 `learn-branch/package.json` 和 `src-tauri/Cargo.toml` 为准。
