@@ -11,6 +11,7 @@ export type AppIconName =
   | 'fit'
   | 'folder'
   | 'hash'
+  | 'info'
   | 'layout'
   | 'maximize'
   | 'minimize'
@@ -66,6 +67,12 @@ const paths: Record<AppIconName, ReactNode> = {
   ),
   folder: <path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />,
   hash: <path d="M10 3 8 21M16 3l-2 18M4 9h16M3 15h16" />,
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 10v6M12 7h.01" />
+    </>
+  ),
   layout: (
     <>
       <rect x="3" y="3" width="18" height="18" rx="2" />

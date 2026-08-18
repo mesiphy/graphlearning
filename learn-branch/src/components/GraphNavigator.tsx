@@ -13,7 +13,7 @@ interface GraphNavigatorProps {
   onOrganize?: () => void;
 }
 
-/** Compact graph used only for navigation between nodes. */
+/** Compact relationship map used only for navigation between learning nodes. */
 const GraphNavigator = memo(function GraphNavigator({
   nodes,
   selectedNodeId,
@@ -23,16 +23,16 @@ const GraphNavigator = memo(function GraphNavigator({
 }: GraphNavigatorProps) {
   const graphRef = useRef<GraphCanvasHandle>(null);
   const [legendOpen, setLegendOpen] = useState(false);
+  const selectedNode = nodes.find((node) => node.id === selectedNodeId);
+  const rootNode = nodes.find((node) => !node.parentId);
+  const focusNode = selectedNode ?? rootNode;
 
   return (
-    <section className="graph-navigator" aria-label="节点图谱导航">
+    <section className="graph-navigator" aria-label="知识脉络导航">
       <header className="graph-navigator-header">
         <div className="graph-navigator-title">
-          <AppIcon name="network" size={18} />
-          <div>
-            <p className="workspace-label">关系图谱</p>
-            <strong>{nodes.length} 个节点</strong>
-          </div>
+          <p className="workspace-label">知识脉络</p>
+          <span>{nodes.length} 节点</span>
         </div>
         <button
           type="button"
@@ -44,15 +44,6 @@ const GraphNavigator = memo(function GraphNavigator({
           <AppIcon name="chevron-left" />
         </button>
       </header>
-
-      <GraphToolbar
-        compact
-        onZoomIn={() => graphRef.current?.zoomIn()}
-        onZoomOut={() => graphRef.current?.zoomOut()}
-        onFitView={() => graphRef.current?.fitView()}
-        onResetLayout={() => graphRef.current?.resetLayout()}
-        onOrganize={onOrganize}
-      />
 
       <div className="graph-navigator-stage">
         {nodes.length > 0 ? (
@@ -69,17 +60,19 @@ const GraphNavigator = memo(function GraphNavigator({
       </div>
 
       <div className="graph-navigator-footer">
-        <p>点击节点后，详情会在中央更新。</p>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => setLegendOpen((value) => !value)}
-          aria-expanded={legendOpen}
-        >
-          {legendOpen ? '隐藏图例' : '查看图例'}
-        </button>
+        <span>当前</span>
+        <strong title={focusNode?.question}>{focusNode?.question ?? '选择节点查看关系'}</strong>
       </div>
-      {legendOpen && <ColorLegend compact />}
+
+      <GraphToolbar
+        compact
+        onFitView={() => graphRef.current?.fitView()}
+        onResetLayout={() => graphRef.current?.resetLayout()}
+        onOrganize={onOrganize}
+        onToggleLegend={() => setLegendOpen((value) => !value)}
+        legendOpen={legendOpen}
+      />
+      {legendOpen ? <ColorLegend compact /> : null}
     </section>
   );
 });

@@ -1,137 +1,270 @@
-import { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
-import cytoscape, { Core, ElementDefinition } from 'cytoscape';
-import { LearningNode, type LearningStatus, type QuestionType } from '../types';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import cytoscape, { type Core, type NodeSingular } from 'cytoscape';
+import type { LearningNode } from '../types';
 import { useUIStore } from '../stores/uiStore';
 import { useTheme } from '../theme/ThemeProvider';
-import {
-  getNodeColor,
-  getBorderColor,
-  getBorderStyle,
-  getBorderWidth,
-  getNodeDimensions,
-  getNodeLabel,
-  getGraphThemeStyle,
-} from '../utils/nodeStyles';
 import type { AppTheme } from '../theme/types';
+import { getCompactNodePositions, getRadialNodePositions } from '../utils/graphLayout';
+import { buildGraphElements, filterGraphNodes, getGraphEmphasis } from '../utils/graphModel';
+import { getGraphNodeSizes, getGraphThemeStyle } from '../utils/nodeStyles';
+import GraphTooltip from './GraphTooltip';
 
-interface GraphPosition {
+export { getCompactNodePositions } from '../utils/graphLayout';
+
+const LABEL_ZOOM_THRESHOLD = 1.22;
+
+interface TooltipState {
+  node: LearningNode;
   x: number;
   y: number;
 }
 
-export function getCompactNodePositions(nodes: LearningNode[]): Record<string, GraphPosition> {
-  const visibleIds = new Set(nodes.map((node) => node.id));
-  const depthById = new Map<string, number>();
-
-  const findDepth = (node: LearningNode, visiting = new Set<string>()): number => {
-    const cachedDepth = depthById.get(node.id);
-    if (cachedDepth !== undefined) return cachedDepth;
-    if (!node.parentId || !visibleIds.has(node.parentId) || visiting.has(node.id)) {
-      depthById.set(node.id, 0);
-      return 0;
-    }
-
-    const parent = nodes.find((candidate) => candidate.id === node.parentId);
-    if (!parent) return 0;
-    const nextVisiting = new Set(visiting).add(node.id);
-    const depth = findDepth(parent, nextVisiting) + 1;
-    depthById.set(node.id, depth);
-    return depth;
-  };
-
-  const levels = new Map<number, LearningNode[]>();
-  for (const node of nodes) {
-    const depth = findDepth(node);
-    levels.set(depth, [...(levels.get(depth) ?? []), node]);
-  }
-
-  const positions: Record<string, GraphPosition> = {};
-  for (const [depth, levelNodes] of levels) {
-    levelNodes.forEach((node, index) => {
-      positions[node.id] = {
-        x: (index - (levelNodes.length - 1) / 2) * 118,
-        y: depth * 96,
-      };
+function fitGraph(cy: Core, compact: boolean) {
+  if (cy.elements().length === 0) return;
+  cy.fit(cy.elements(), compact ? 32 : 50);
+  const maximumFitZoom = compact ? 1.08 : 1.2;
+  if (cy.zoom() > maximumFitZoom) {
+    cy.zoom({
+      level: maximumFitZoom,
+      renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
     });
+    cy.center();
   }
-  return positions;
 }
 
 function runLayout(cy: Core, nodes: LearningNode[], compact: boolean) {
-  if (compact) {
-    const positions = getCompactNodePositions(nodes);
-    cy.layout({
-      name: 'preset',
-      positions,
-      fit: true,
-      padding: 24,
-    }).run();
-    if (cy.zoom() > 1) {
-      cy.zoom(1);
-      cy.center();
-    }
-    return;
-  }
+  const positions = compact
+    ? getCompactNodePositions(nodes)
+    : getRadialNodePositions(nodes, { ringGap: 92 });
 
-  const rootNodes = nodes.filter((node) => !node.parentId).map((node) => `#${node.id}`);
   cy.layout({
-    name: 'breadthfirst',
-    directed: true,
-    roots: rootNodes.length > 0 ? rootNodes : undefined,
-    spacingFactor: 1.5,
-    padding: 50,
+    name: 'preset',
+    positions,
+    fit: false,
+    animate: false,
   }).run();
+  fitGraph(cy, compact);
 }
 
 function applyGraphTheme(cy: Core, theme: AppTheme, compact: boolean) {
   const graphStyle = getGraphThemeStyle(theme);
+  const sizes = getGraphNodeSizes(compact);
+  const labelFontSize = compact ? 12 : 13;
 
   cy.style()
     .selector('node')
     .style({
-      color: graphStyle.nodeText,
       shape: graphStyle.nodeShape,
+      width: sizes.regular,
+      height: sizes.regular,
+      'background-color': graphStyle.nodeSurface,
+      'background-opacity': 0.96,
+      'border-width': 1.5,
+      'border-color': graphStyle.nodeNeutral,
+      'border-style': 'solid',
+      label: '',
+      color: graphStyle.nodeText,
       'font-family': graphStyle.nodeFontFamily,
-      'font-size': theme === 'watercolor' ? (compact ? '13px' : '14px') : compact ? '10px' : '11px',
-      'background-opacity': graphStyle.nodeBackgroundOpacity,
-      'text-max-width':
-        theme === 'watercolor' ? (compact ? '92px' : '108px') : compact ? '52px' : '55px',
+      'font-size': labelFontSize,
+      'font-weight': 500,
+      'text-halign': 'right',
+      'text-valign': 'center',
+      'text-margin-x': 8,
+      'text-wrap': 'wrap',
+      'text-overflow-wrap': 'anywhere',
+      'text-max-width': compact ? '112px' : '150px',
+      'text-background-color': graphStyle.labelBackground,
+      'text-background-opacity': 0.96,
+      'text-background-padding': '4px',
+      'text-background-shape': 'roundrectangle',
+      'text-border-color': graphStyle.edge,
+      'text-border-opacity': 0.3,
+      'text-border-width': 0.75,
+      'overlay-opacity': 0,
+      'underlay-opacity': 0,
+      opacity: 1,
     })
+    .selector('node.status-todo')
+    .style({
+      'background-color': graphStyle.nodeSurface,
+      'background-opacity': 0.96,
+      'border-width': 1.7,
+      'border-color': graphStyle.nodeNeutral,
+      'border-style': 'solid',
+    })
+    .selector('node.status-exploring')
+    .style({
+      'background-color': graphStyle.nodeSurface,
+      'background-opacity': 1,
+      'border-width': 2.2,
+      'border-color': graphStyle.statusExploring,
+      'border-style': 'solid',
+    })
+    .selector('node.status-understood')
+    .style({
+      'background-color': graphStyle.nodeNeutral,
+      'background-opacity': 1,
+      'border-width': 1.3,
+      'border-color': graphStyle.nodeSurface,
+    })
+    .selector('node.status-uncertain')
+    .style({
+      'background-color': graphStyle.nodeNeutral,
+      'background-opacity': 0.76,
+      'border-width': 1.7,
+      'border-color': graphStyle.statusUncertain,
+      'border-style': 'dashed',
+    })
+    .selector('node.is-root')
+    .style({
+      width: sizes.root,
+      height: sizes.root,
+      'background-color': graphStyle.nodeRoot,
+      'background-opacity': 1,
+      'border-width': 1.6,
+      'border-color': graphStyle.nodeSurface,
+    })
+    .selector('node.is-neighbor')
+    .style({
+      'border-width': 1.7,
+      'border-color': graphStyle.neighborEdge,
+      'underlay-color': graphStyle.neighborEdge,
+      'underlay-opacity': 0.1,
+      'underlay-padding': 4,
+    })
+    .selector('node.is-active-path')
+    .style({
+      'border-width': 1.9,
+      'border-color': graphStyle.activeEdge,
+      'underlay-color': graphStyle.activeEdge,
+      'underlay-opacity': 0.14,
+      'underlay-padding': 4,
+    })
+    .selector('node.is-hovered')
+    .style({
+      width: sizes.hover,
+      height: sizes.hover,
+      'background-color': graphStyle.nodeHover,
+      'background-opacity': 1,
+      'border-width': 1.6,
+      'border-color': graphStyle.nodeSurface,
+      'underlay-color': graphStyle.nodeHover,
+      'underlay-opacity': 0.22,
+      'underlay-padding': 6,
+    })
+    .selector('node.is-dimmed')
+    .style({ opacity: graphStyle.dimmedOpacity })
+    .selector('node.shows-label')
+    .style({ label: 'data(shortLabel)' })
+    .selector('node.zoom-label')
+    .style({ label: 'data(shortLabel)' })
     .selector('node:selected')
     .style({
-      color: graphStyle.selectedNodeText,
-      'background-color': graphStyle.selectedBackground,
-      'border-color': graphStyle.selectedBorder,
-      'outline-color': graphStyle.selectedOutline,
-      'outline-opacity': theme === 'watercolor' ? 0.72 : 0,
-      'outline-width': theme === 'watercolor' ? 3 : 0,
-      'outline-offset': theme === 'watercolor' ? 2 : 0,
+      width: sizes.selected,
+      height: sizes.selected,
+      'background-color': graphStyle.nodeSelected,
+      'background-opacity': 1,
+      'border-width': 2,
+      'border-color': graphStyle.nodeSurface,
+      'underlay-color': graphStyle.nodeSelected,
+      'underlay-opacity': 0.32,
+      'underlay-padding': 7,
+      opacity: 1,
+      label: 'data(shortLabel)',
+      'font-weight': 600,
     })
-    .selector('node:active')
-    .style({ 'overlay-color': graphStyle.activeOverlay })
     .selector('edge')
     .style({
       width: graphStyle.edgeWidth,
       'line-color': graphStyle.edge,
-      'target-arrow-color': graphStyle.edge,
-      'arrow-scale': graphStyle.arrowScale,
+      'line-opacity': graphStyle.edgeOpacity,
+      'curve-style': 'straight',
+      'target-arrow-shape': 'none',
+      'source-arrow-shape': 'none',
+      opacity: 1,
+      'overlay-opacity': 0,
+    })
+    .selector('edge.is-dimmed')
+    .style({
+      'line-opacity': graphStyle.dimmedEdgeOpacity,
+      opacity: 1,
+    })
+    .selector('edge.is-neighbor')
+    .style({
+      width: graphStyle.neighborEdgeWidth,
+      'line-color': graphStyle.neighborEdge,
+      'line-opacity': graphStyle.neighborEdgeOpacity,
+      opacity: 1,
+    })
+    .selector('edge.is-active-path')
+    .style({
+      width: graphStyle.activeEdgeWidth,
+      'line-color': graphStyle.activeEdge,
+      'line-opacity': graphStyle.activeEdgeOpacity,
+      opacity: 1,
     })
     .update();
+}
 
-  cy.nodes().forEach((node) => {
-    const questionType = node.data('questionType') as QuestionType;
-    const learningStatus = node.data('learningStatus') as LearningStatus;
-    const dimensions = getNodeDimensions(questionType, theme, compact);
-    node.data('bgColor', getNodeColor(questionType, theme));
-    node.data(
-      'borderColor',
-      theme === 'watercolor'
-        ? getNodeColor(questionType, theme)
-        : getBorderColor(learningStatus, theme)
-    );
-    node.data('nodeWidth', dimensions.width);
-    node.data('nodeHeight', dimensions.height);
+function updateSemanticLabels(cy: Core) {
+  const showZoomLabels = cy.zoom() >= LABEL_ZOOM_THRESHOLD;
+  cy.batch(() => {
+    cy.nodes().toggleClass('zoom-label', showZoomLabels);
   });
+}
+
+function applyGraphEmphasis(
+  cy: Core,
+  nodes: LearningNode[],
+  selectedNodeId: string | null | undefined
+) {
+  const emphasis = getGraphEmphasis(nodes, selectedNodeId);
+
+  cy.batch(() => {
+    cy.nodes().unselect().removeClass('is-dimmed is-active-path is-neighbor shows-label');
+    cy.edges().removeClass('is-dimmed is-active-path is-neighbor');
+
+    if (!selectedNodeId || !cy.getElementById(selectedNodeId).isNode()) {
+      cy.nodes('.is-root').first().addClass('shows-label');
+      return;
+    }
+
+    cy.nodes().addClass('is-dimmed');
+    cy.edges().addClass('is-dimmed');
+
+    emphasis.activeNodeIds.forEach((nodeId) => {
+      cy.getElementById(nodeId).removeClass('is-dimmed').addClass('is-active-path');
+    });
+    emphasis.neighborNodeIds.forEach((nodeId) => {
+      cy.getElementById(nodeId).removeClass('is-dimmed').addClass('is-neighbor');
+    });
+    emphasis.activeEdgeIds.forEach((edgeId) => {
+      cy.getElementById(edgeId).removeClass('is-dimmed').addClass('is-active-path');
+    });
+    emphasis.neighborEdgeIds.forEach((edgeId) => {
+      cy.getElementById(edgeId).removeClass('is-dimmed').addClass('is-neighbor');
+    });
+
+    cy.getElementById(selectedNodeId).removeClass('is-dimmed').addClass('shows-label').select();
+  });
+}
+
+function ensureNodeIsVisible(cy: Core, node: NodeSingular) {
+  const bounds = node.renderedBoundingBox();
+  const margin = 34;
+  const isOutsideViewport =
+    bounds.x1 < margin ||
+    bounds.y1 < margin ||
+    bounds.x2 > cy.width() - margin ||
+    bounds.y2 > cy.height() - margin;
+
+  if (!isOutsideViewport) return;
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  if (reduceMotion) {
+    cy.center(node);
+    return;
+  }
+  cy.animate({ center: { eles: node } }, { duration: 180 });
 }
 
 interface GraphCanvasProps {
@@ -148,188 +281,106 @@ export interface GraphCanvasHandle {
   resetLayout: () => void;
 }
 
-/**
- * Graph canvas component using Cytoscape.js for tree visualization
- */
 const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
   ({ nodes, onNodeSelect, selectedNodeId, compact = false }, ref) => {
+    const { statusFilter, searchQuery } = useUIStore();
+    const { theme } = useTheme();
+    const shellRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const cyRef = useRef<Core | null>(null);
     const nodesRef = useRef(nodes);
-    const { statusFilter, searchQuery } = useUIStore();
-    const { theme } = useTheme();
+    const visibleNodesRef = useRef<LearningNode[]>(nodes);
+    const selectedNodeIdRef = useRef(selectedNodeId);
+    const onNodeSelectRef = useRef(onNodeSelect);
     const themeRef = useRef(theme);
+    const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+
     nodesRef.current = nodes;
+    selectedNodeIdRef.current = selectedNodeId;
+    onNodeSelectRef.current = onNodeSelect;
     themeRef.current = theme;
 
-    // Expose methods to parent via ref
     useImperativeHandle(ref, () => ({
       zoomIn: () => {
         const cy = cyRef.current;
         if (!cy) return;
-        const zoom = cy.zoom();
         cy.zoom({
-          level: zoom * 1.2,
+          level: Math.min(cy.maxZoom(), cy.zoom() * 1.2),
           renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
         });
       },
       zoomOut: () => {
         const cy = cyRef.current;
         if (!cy) return;
-        const zoom = cy.zoom();
         cy.zoom({
-          level: zoom / 1.2,
+          level: Math.max(cy.minZoom(), cy.zoom() / 1.2),
           renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
         });
       },
       fitView: () => {
         const cy = cyRef.current;
-        if (!cy) return;
-        cy.fit(undefined, 50);
+        if (cy) fitGraph(cy, compact);
       },
       resetLayout: () => {
         const cy = cyRef.current;
-        if (!cy || nodes.length === 0) return;
-        runLayout(cy, nodes, compact);
+        if (cy && visibleNodesRef.current.length > 0) {
+          runLayout(cy, visibleNodesRef.current, compact);
+          applyGraphEmphasis(cy, visibleNodesRef.current, selectedNodeIdRef.current);
+          updateSemanticLabels(cy);
+        }
       },
     }));
 
-    // Initialize Cytoscape instance
     useEffect(() => {
       if (!containerRef.current) return;
 
-      const initialGraphStyle = getGraphThemeStyle(themeRef.current);
-
       const cy = cytoscape({
         container: containerRef.current,
-        style: [
-          {
-            selector: 'node',
-            style: {
-              'background-color': 'data(bgColor)',
-              label: 'data(label)',
-              color: initialGraphStyle.nodeText,
-              'text-valign': 'center',
-              'text-halign': 'center',
-              'font-size': compact ? '10px' : '11px',
-              width: 'data(nodeWidth)',
-              height: 'data(nodeHeight)',
-              'border-width': 'data(borderWidth)',
-              'border-color': 'data(borderColor)',
-              'text-wrap': 'wrap',
-              'text-overflow-wrap': 'anywhere',
-              'text-max-width': compact ? '52px' : '55px',
-            },
-          },
-          {
-            selector: 'node.status-uncertain',
-            style: {
-              'border-style': 'dashed',
-            },
-          },
-          {
-            selector: 'node:selected',
-            style: {
-              'border-width': 4,
-              'border-color': initialGraphStyle.selectedBorder,
-              'background-color': initialGraphStyle.selectedBackground,
-              color: initialGraphStyle.selectedNodeText,
-            },
-          },
-          {
-            selector: 'node:active',
-            style: {
-              'overlay-opacity': 0.2,
-              'overlay-color': initialGraphStyle.activeOverlay,
-            },
-          },
-          {
-            selector: 'edge',
-            style: {
-              width: initialGraphStyle.edgeWidth,
-              'line-color': initialGraphStyle.edge,
-              'target-arrow-color': initialGraphStyle.edge,
-              'target-arrow-shape': 'triangle',
-              'arrow-scale': initialGraphStyle.arrowScale,
-              'curve-style': 'bezier',
-            },
-          },
-        ],
-        layout: {
-          name: 'breadthfirst',
-          directed: true,
-          roots: undefined,
-          spacingFactor: compact ? 1.15 : 1.5,
-        },
+        elements: [],
+        style: [],
+        minZoom: 0.32,
+        maxZoom: 2.5,
+        wheelSensitivity: 0.18,
         userZoomingEnabled: true,
         userPanningEnabled: true,
         boxSelectionEnabled: false,
+        autoungrabify: compact,
       });
 
       cyRef.current = cy;
       applyGraphTheme(cy, themeRef.current, compact);
 
-      // Handle node selection
-      cy.on('tap', 'node', (evt) => {
-        const nodeId = evt.target.id();
-        onNodeSelect?.(nodeId);
+      cy.on('tap', 'node', (event) => {
+        setTooltip(null);
+        onNodeSelectRef.current?.(event.target.id());
       });
-
-      // Handle background tap (deselect)
-      cy.on('tap', (evt) => {
-        if (evt.target === cy) {
-          onNodeSelect?.(null);
-        }
+      cy.on('tap', (event) => {
+        if (event.target === cy) onNodeSelectRef.current?.(null);
       });
+      cy.on('mouseover', 'node', (event) => {
+        const graphNode = event.target as NodeSingular;
+        graphNode.addClass('is-hovered shows-label');
+        const node = nodesRef.current.find((candidate) => candidate.id === graphNode.id());
+        const shell = shellRef.current;
+        if (!node || !shell) return;
 
-      // Enable node dragging
-      cy.on('grab', 'node', () => {
-        cy.autoungrabify(false);
+        const position = graphNode.renderedPosition();
+        const halfTooltipWidth = Math.min(108, Math.max(24, shell.clientWidth / 2 - 8));
+        setTooltip({
+          node,
+          x: Math.max(halfTooltipWidth, Math.min(shell.clientWidth - halfTooltipWidth, position.x)),
+          y: Math.max(18, position.y - 12),
+        });
       });
-
-      // Node hover effects - show full question text as tooltip
-      cy.on('mouseover', 'node', (evt) => {
-        const node = evt.target;
-        const question = nodesRef.current.find((n) => n.id === node.id())?.question;
-        if (question) {
-          node.data('originalLabel', node.data('label'));
-          node.style('label', question);
-        }
+      cy.on('mouseout', 'node', (event) => {
+        const graphNode = event.target as NodeSingular;
+        graphNode.removeClass('is-hovered');
+        applyGraphEmphasis(cy, visibleNodesRef.current, selectedNodeIdRef.current);
+        updateSemanticLabels(cy);
+        setTooltip(null);
       });
-
-      cy.on('mouseout', 'node', (evt) => {
-        const node = evt.target;
-        const originalLabel = node.data('originalLabel');
-        if (originalLabel) {
-          node.style('label', originalLabel);
-        }
-      });
-
-      // Keyboard shortcuts
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.ctrlKey || e.metaKey) {
-          if (e.key === '0') {
-            e.preventDefault();
-            cy.fit(undefined, 50);
-          } else if (e.key === '+' || e.key === '=') {
-            e.preventDefault();
-            const zoom = cy.zoom();
-            cy.zoom({
-              level: zoom * 1.2,
-              renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
-            });
-          } else if (e.key === '-') {
-            e.preventDefault();
-            const zoom = cy.zoom();
-            cy.zoom({
-              level: zoom / 1.2,
-              renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
-            });
-          }
-        }
-      };
-
-      window.addEventListener('keydown', handleKeyDown);
+      cy.on('zoom', () => updateSemanticLabels(cy));
+      cy.on('pan', () => setTooltip(null));
 
       const resizeObserver =
         typeof ResizeObserver === 'undefined'
@@ -338,11 +389,8 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
               cy.resize();
               window.requestAnimationFrame(() => {
                 if (!cy.destroyed() && cy.elements().length > 0) {
-                  cy.fit(undefined, compact ? 24 : 50);
-                  if (compact && cy.zoom() > 1) {
-                    cy.zoom(1);
-                    cy.center();
-                  }
+                  fitGraph(cy, compact);
+                  updateSemanticLabels(cy);
                 }
               });
             });
@@ -350,103 +398,80 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
 
       return () => {
         resizeObserver?.disconnect();
-        window.removeEventListener('keydown', handleKeyDown);
         cy.destroy();
         cyRef.current = null;
       };
-    }, [compact, onNodeSelect]);
+    }, [compact]);
 
     useEffect(() => {
       const cy = cyRef.current;
       if (!cy) return;
       applyGraphTheme(cy, theme, compact);
+      applyGraphEmphasis(cy, visibleNodesRef.current, selectedNodeIdRef.current);
+      updateSemanticLabels(cy);
     }, [compact, theme]);
 
-    // Update graph when nodes change
     useEffect(() => {
       const cy = cyRef.current;
       if (!cy) return;
 
-      // Apply filters
-      const filteredNodes = nodes.filter((node) => {
-        // Status filter
-        if (statusFilter.length > 0 && !statusFilter.includes(node.learningStatus)) {
-          return false;
-        }
-
-        // Search filter
-        if (searchQuery) {
-          const query = searchQuery.toLowerCase();
-          const matchesQuestion = node.question.toLowerCase().includes(query);
-          const matchesAnswer = node.answerMarkdown.toLowerCase().includes(query);
-          return matchesQuestion || matchesAnswer;
-        }
-
-        return true;
+      const visibleNodes = filterGraphNodes(nodes, statusFilter, searchQuery);
+      visibleNodesRef.current = visibleNodes;
+      cy.batch(() => {
+        cy.elements().remove();
+        cy.add(buildGraphElements(visibleNodes));
       });
 
-      // Convert LearningNode to Cytoscape elements
-      const elements: ElementDefinition[] = [];
+      runLayout(cy, visibleNodes, compact);
+      applyGraphEmphasis(cy, visibleNodes, selectedNodeIdRef.current);
+      updateSemanticLabels(cy);
+    }, [compact, nodes, searchQuery, statusFilter]);
 
-      filteredNodes.forEach((node) => {
-        const dimensions = getNodeDimensions(node.questionType, themeRef.current, compact);
-        // Add node with style mapping
-        elements.push({
-          classes:
-            getBorderStyle(node.learningStatus) === 'dashed' ? 'status-uncertain' : undefined,
-          data: {
-            id: node.id,
-            label: getNodeLabel(node.question, compact ? 10 : 30),
-            questionType: node.questionType,
-            learningStatus: node.learningStatus,
-            bgColor: getNodeColor(node.questionType, themeRef.current),
-            borderColor:
-              themeRef.current === 'watercolor'
-                ? getNodeColor(node.questionType, themeRef.current)
-                : getBorderColor(node.learningStatus, themeRef.current),
-            borderWidth: getBorderWidth(node.learningStatus),
-            nodeWidth: dimensions.width,
-            nodeHeight: dimensions.height,
-          },
-        });
-
-        // Add edge from parent (only if parent is also visible)
-        if (node.parentId && filteredNodes.some((n) => n.id === node.parentId)) {
-          elements.push({
-            data: {
-              id: `${node.parentId}-${node.id}`,
-              source: node.parentId,
-              target: node.id,
-            },
-          });
-        }
-      });
-
-      // Update graph
-      cy.elements().remove();
-      cy.add(elements);
-
-      // Run layout
-      runLayout(cy, filteredNodes, compact);
-    }, [compact, nodes, statusFilter, searchQuery]);
-
-    // Update selection when selectedNodeId changes
     useEffect(() => {
       const cy = cyRef.current;
       if (!cy) return;
+      applyGraphEmphasis(cy, visibleNodesRef.current, selectedNodeId);
+      updateSemanticLabels(cy);
 
-      cy.$('node').unselect();
       if (selectedNodeId) {
-        cy.$(`#${selectedNodeId}`).select();
+        const selected = cy.getElementById(selectedNodeId);
+        if (selected.isNode()) ensureNodeIsVisible(cy, selected as NodeSingular);
       }
     }, [selectedNodeId]);
 
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const cy = cyRef.current;
+      if (!cy || (!event.ctrlKey && !event.metaKey)) return;
+      if (event.key === '0') {
+        event.preventDefault();
+        fitGraph(cy, compact);
+      } else if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        cy.zoom({
+          level: Math.min(cy.maxZoom(), cy.zoom() * 1.2),
+          renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
+        });
+      } else if (event.key === '-') {
+        event.preventDefault();
+        cy.zoom({
+          level: Math.max(cy.minZoom(), cy.zoom() / 1.2),
+          renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
+        });
+      }
+    };
+
     return (
       <div
-        ref={containerRef}
-        className={`graph-canvas${compact ? ' compact' : ''}`}
-        style={{ width: '100%', height: '100%' }}
-      />
+        ref={shellRef}
+        className={`graph-canvas-shell${compact ? ' compact' : ''}`}
+        role="application"
+        aria-label="知识脉络图谱，可缩放和平移"
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+      >
+        <div ref={containerRef} className="graph-canvas" />
+        {tooltip ? <GraphTooltip {...tooltip} /> : null}
+      </div>
     );
   }
 );
