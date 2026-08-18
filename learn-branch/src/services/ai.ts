@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import {
   CreateBranchResponseSchema,
+  CreateBranchRequestSchema,
   CreateLearningSessionResponseSchema,
   LearningNodeSchema,
   type CreateBranchRequest,
@@ -44,8 +45,9 @@ export async function createRootQuestion(
 }
 
 export async function createBranch(request: CreateBranchRequest): Promise<CreateBranchResponse> {
+  const validatedRequest = CreateBranchRequestSchema.parse(request);
   const response = await invoke<unknown>('create_branch', {
-    request,
+    request: validatedRequest,
     owner: LOCK_OWNER,
   });
   return CreateBranchResponseSchema.parse(response);
@@ -54,6 +56,7 @@ export async function createBranch(request: CreateBranchRequest): Promise<Create
 export async function createChildNode(
   parentNodeId: string,
   question: string,
+  questionDescription: string,
   questionType: QuestionType,
   model: string,
   options?: { temperature?: number; thinkingEnabled?: boolean }
@@ -61,6 +64,7 @@ export async function createChildNode(
   return createBranch({
     parentNodeId,
     question,
+    questionDescription,
     questionType,
     model,
     requestId: crypto.randomUUID(),

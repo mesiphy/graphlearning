@@ -61,7 +61,12 @@ pub struct LearningNode {
     pub parent_id: Option<String>,
 
     pub question: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question_description: Option<String>,
     pub answer_markdown: String,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note_file_name: Option<String>,
 
     pub question_type: QuestionType,
     pub learning_status: LearningStatus,
@@ -112,7 +117,9 @@ impl LearningNode {
             session_id,
             parent_id,
             question,
+            question_description: None,
             answer_markdown: String::new(),
+            note_file_name: None,
             question_type,
             learning_status: LearningStatus::Exploring,
             generation_status: GenerationStatus::Draft,
@@ -133,6 +140,14 @@ impl LearningNode {
     #[allow(dead_code)] // Will be used in P1-04 and later
     pub fn is_root(&self) -> bool {
         self.parent_id.is_none()
+    }
+
+    /// Text submitted to the model. Older nodes fall back to their display question.
+    pub fn prompt_question(&self) -> &str {
+        self.question_description
+            .as_deref()
+            .filter(|description| !description.trim().is_empty())
+            .unwrap_or(&self.question)
     }
 }
 
@@ -173,6 +188,20 @@ mod tests {
 
         assert_eq!(node.question_type, QuestionType::Root);
         assert!(node.is_root());
+    }
+
+    #[test]
+    fn prompt_question_prefers_the_long_description() {
+        let mut node = LearningNode::new(
+            "node-prompt".to_string(),
+            "session-123".to_string(),
+            Some("node-root".to_string()),
+            "简短标题".to_string(),
+            "deepseek-chat".to_string(),
+        );
+        assert_eq!(node.prompt_question(), "简短标题");
+        node.question_description = Some("提供给模型的完整问题描述".to_string());
+        assert_eq!(node.prompt_question(), "提供给模型的完整问题描述");
     }
 
     #[test]

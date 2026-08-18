@@ -1,17 +1,21 @@
 import { useUIStore } from '../stores/uiStore';
+import { useTheme } from '../theme/ThemeProvider';
+import { getNodePalette } from '../utils/nodeStyles';
 
 /**
  * Filter bar for controlling node visibility
  */
 export default function FilterBar() {
+  const { theme } = useTheme();
+  const statusColors = getNodePalette(theme).learningStatus;
   const { statusFilter, toggleStatusFilter, searchQuery, setSearchQuery, clearFilters } =
     useUIStore();
 
   const statusOptions = [
-    { value: 'todo', label: '待学习', color: '#6b7280' },
-    { value: 'exploring', label: '探索中', color: '#38bdf8' },
-    { value: 'understood', label: '已理解', color: '#6ee7b7' },
-    { value: 'uncertain', label: '存疑', color: '#fbbf24' },
+    { value: 'todo', label: '待学习', color: statusColors.todo },
+    { value: 'exploring', label: '探索中', color: statusColors.exploring },
+    { value: 'understood', label: '已理解', color: statusColors.understood },
+    { value: 'uncertain', label: '存疑', color: statusColors.uncertain },
   ] as const;
 
   const hasActiveFilters = statusFilter.length > 0 || searchQuery.length > 0;

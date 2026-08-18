@@ -1,14 +1,18 @@
 import { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
 import cytoscape, { Core, ElementDefinition } from 'cytoscape';
-import { LearningNode } from '../types';
+import { LearningNode, type LearningStatus, type QuestionType } from '../types';
 import { useUIStore } from '../stores/uiStore';
+import { useTheme } from '../theme/ThemeProvider';
 import {
   getNodeColor,
   getBorderColor,
+  getBorderStyle,
   getBorderWidth,
-  getNodeSize,
+  getNodeDimensions,
   getNodeLabel,
+  getGraphThemeStyle,
 } from '../utils/nodeStyles';
+import type { AppTheme } from '../theme/types';
 
 interface GraphPosition {
   x: number;
@@ -45,8 +49,8 @@ export function getCompactNodePositions(nodes: LearningNode[]): Record<string, G
   for (const [depth, levelNodes] of levels) {
     levelNodes.forEach((node, index) => {
       positions[node.id] = {
-        x: (index - (levelNodes.length - 1) / 2) * 112,
-        y: depth * 112,
+        x: (index - (levelNodes.length - 1) / 2) * 118,
+        y: depth * 96,
       };
     });
   }
@@ -79,6 +83,57 @@ function runLayout(cy: Core, nodes: LearningNode[], compact: boolean) {
   }).run();
 }
 
+function applyGraphTheme(cy: Core, theme: AppTheme, compact: boolean) {
+  const graphStyle = getGraphThemeStyle(theme);
+
+  cy.style()
+    .selector('node')
+    .style({
+      color: graphStyle.nodeText,
+      shape: graphStyle.nodeShape,
+      'font-family': graphStyle.nodeFontFamily,
+      'font-size': theme === 'watercolor' ? (compact ? '13px' : '14px') : compact ? '10px' : '11px',
+      'background-opacity': graphStyle.nodeBackgroundOpacity,
+      'text-max-width':
+        theme === 'watercolor' ? (compact ? '92px' : '108px') : compact ? '52px' : '55px',
+    })
+    .selector('node:selected')
+    .style({
+      color: graphStyle.selectedNodeText,
+      'background-color': graphStyle.selectedBackground,
+      'border-color': graphStyle.selectedBorder,
+      'outline-color': graphStyle.selectedOutline,
+      'outline-opacity': theme === 'watercolor' ? 0.72 : 0,
+      'outline-width': theme === 'watercolor' ? 3 : 0,
+      'outline-offset': theme === 'watercolor' ? 2 : 0,
+    })
+    .selector('node:active')
+    .style({ 'overlay-color': graphStyle.activeOverlay })
+    .selector('edge')
+    .style({
+      width: graphStyle.edgeWidth,
+      'line-color': graphStyle.edge,
+      'target-arrow-color': graphStyle.edge,
+      'arrow-scale': graphStyle.arrowScale,
+    })
+    .update();
+
+  cy.nodes().forEach((node) => {
+    const questionType = node.data('questionType') as QuestionType;
+    const learningStatus = node.data('learningStatus') as LearningStatus;
+    const dimensions = getNodeDimensions(questionType, theme, compact);
+    node.data('bgColor', getNodeColor(questionType, theme));
+    node.data(
+      'borderColor',
+      theme === 'watercolor'
+        ? getNodeColor(questionType, theme)
+        : getBorderColor(learningStatus, theme)
+    );
+    node.data('nodeWidth', dimensions.width);
+    node.data('nodeHeight', dimensions.height);
+  });
+}
+
 interface GraphCanvasProps {
   nodes: LearningNode[];
   onNodeSelect?: (nodeId: string | null) => void;
@@ -102,7 +157,10 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
     const cyRef = useRef<Core | null>(null);
     const nodesRef = useRef(nodes);
     const { statusFilter, searchQuery } = useUIStore();
+    const { theme } = useTheme();
+    const themeRef = useRef(theme);
     nodesRef.current = nodes;
+    themeRef.current = theme;
 
     // Expose methods to parent via ref
     useImperativeHandle(ref, () => ({
@@ -140,6 +198,8 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
     useEffect(() => {
       if (!containerRef.current) return;
 
+      const initialGraphStyle = getGraphThemeStyle(themeRef.current);
+
       const cy = cytoscape({
         container: containerRef.current,
         style: [
@@ -148,12 +208,12 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
             style: {
               'background-color': 'data(bgColor)',
               label: 'data(label)',
-              color: '#e8eaed',
+              color: initialGraphStyle.nodeText,
               'text-valign': 'center',
               'text-halign': 'center',
               'font-size': compact ? '10px' : '11px',
-              width: 'data(size)',
-              height: 'data(size)',
+              width: 'data(nodeWidth)',
+              height: 'data(nodeHeight)',
               'border-width': 'data(borderWidth)',
               'border-color': 'data(borderColor)',
               'text-wrap': 'wrap',
@@ -162,26 +222,35 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
             },
           },
           {
+            selector: 'node.status-uncertain',
+            style: {
+              'border-style': 'dashed',
+            },
+          },
+          {
             selector: 'node:selected',
             style: {
               'border-width': 4,
-              'border-color': '#6ee7b7',
+              'border-color': initialGraphStyle.selectedBorder,
+              'background-color': initialGraphStyle.selectedBackground,
+              color: initialGraphStyle.selectedNodeText,
             },
           },
           {
             selector: 'node:active',
             style: {
               'overlay-opacity': 0.2,
-              'overlay-color': '#38bdf8',
+              'overlay-color': initialGraphStyle.activeOverlay,
             },
           },
           {
             selector: 'edge',
             style: {
-              width: 2,
-              'line-color': '#1e2636',
-              'target-arrow-color': '#1e2636',
+              width: initialGraphStyle.edgeWidth,
+              'line-color': initialGraphStyle.edge,
+              'target-arrow-color': initialGraphStyle.edge,
               'target-arrow-shape': 'triangle',
+              'arrow-scale': initialGraphStyle.arrowScale,
               'curve-style': 'bezier',
             },
           },
@@ -198,6 +267,7 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
       });
 
       cyRef.current = cy;
+      applyGraphTheme(cy, themeRef.current, compact);
 
       // Handle node selection
       cy.on('tap', 'node', (evt) => {
@@ -286,6 +356,12 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
       };
     }, [compact, onNodeSelect]);
 
+    useEffect(() => {
+      const cy = cyRef.current;
+      if (!cy) return;
+      applyGraphTheme(cy, theme, compact);
+    }, [compact, theme]);
+
     // Update graph when nodes change
     useEffect(() => {
       const cy = cyRef.current;
@@ -313,15 +389,24 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
       const elements: ElementDefinition[] = [];
 
       filteredNodes.forEach((node) => {
+        const dimensions = getNodeDimensions(node.questionType, themeRef.current, compact);
         // Add node with style mapping
         elements.push({
+          classes:
+            getBorderStyle(node.learningStatus) === 'dashed' ? 'status-uncertain' : undefined,
           data: {
             id: node.id,
             label: getNodeLabel(node.question, compact ? 10 : 30),
-            bgColor: getNodeColor(node.questionType),
-            borderColor: getBorderColor(node.learningStatus),
+            questionType: node.questionType,
+            learningStatus: node.learningStatus,
+            bgColor: getNodeColor(node.questionType, themeRef.current),
+            borderColor:
+              themeRef.current === 'watercolor'
+                ? getNodeColor(node.questionType, themeRef.current)
+                : getBorderColor(node.learningStatus, themeRef.current),
             borderWidth: getBorderWidth(node.learningStatus),
-            size: getNodeSize(node.questionType),
+            nodeWidth: dimensions.width,
+            nodeHeight: dimensions.height,
           },
         });
 

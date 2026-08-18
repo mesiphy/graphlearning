@@ -17,7 +17,9 @@ fn test_node_roundtrip() {
         session_id: "session-roundtrip-001".to_string(),
         parent_id: Some("parent-001".to_string()),
         question: "What is a roundtrip test?".to_string(),
+        question_description: Some("Explain every serialization step".to_string()),
         answer_markdown: "A roundtrip test ensures data integrity.\n\n## Benefits\n- Verifies serialization\n- Catches data loss".to_string(),
+        note_file_name: Some("Roundtrip test.md".to_string()),
         question_type: QuestionType::Clarification,
         learning_status: LearningStatus::Uncertain,
         generation_status: GenerationStatus::Ready,
@@ -51,7 +53,9 @@ fn test_node_roundtrip() {
     assert_eq!(parsed.session_id, original.session_id);
     assert_eq!(parsed.parent_id, original.parent_id);
     assert_eq!(parsed.question, original.question);
+    assert_eq!(parsed.question_description, original.question_description);
     assert_eq!(parsed.answer_markdown, original.answer_markdown);
+    assert_eq!(parsed.note_file_name, original.note_file_name);
     assert_eq!(parsed.question_type, original.question_type);
     assert_eq!(parsed.learning_status, original.learning_status);
     assert_eq!(parsed.generation_status, original.generation_status);
@@ -113,7 +117,9 @@ fn test_node_with_empty_answer() {
         session_id: "session-001".to_string(),
         parent_id: None,
         question: "Unanswered question?".to_string(),
+        question_description: None,
         answer_markdown: "".to_string(),
+        note_file_name: None,
         question_type: QuestionType::Root,
         learning_status: LearningStatus::Todo,
         generation_status: GenerationStatus::Draft,

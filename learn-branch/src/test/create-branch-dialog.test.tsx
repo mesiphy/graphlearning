@@ -16,11 +16,13 @@ describe('CreateBranchDialog', () => {
     const submitButton = screen.getByRole('button', { name: '创建分支' });
     expect((submitButton as HTMLButtonElement).disabled).toBe(true);
 
-    await user.type(screen.getByLabelText('分支问题 *'), '请解释一个具体例子');
+    await user.type(screen.getByLabelText('问题（节点名称） *'), '具体例子');
+    await user.type(screen.getByLabelText('问题描述（发送给 AI） *'), '请解释一个具体例子');
     await user.click(submitButton);
 
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith(
+        '具体例子',
         '请解释一个具体例子',
         'deepening',
         'deepseek-chat',
@@ -38,7 +40,8 @@ describe('CreateBranchDialog', () => {
 
     render(<CreateBranchDialog isOpen onClose={onClose} onSubmit={onSubmit} />);
 
-    await user.type(screen.getByLabelText('分支问题 *'), '继续追问');
+    await user.type(screen.getByLabelText('问题（节点名称） *'), '继续追问');
+    await user.type(screen.getByLabelText('问题描述（发送给 AI） *'), '请继续详细解释');
     await user.click(screen.getByRole('button', { name: '创建分支' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain('API unavailable');

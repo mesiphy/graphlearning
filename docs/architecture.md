@@ -56,7 +56,7 @@ learn-branch/
 主要命令分为五组：
 
 - 配置：读取普通配置、选择 Vault、设置或清除 API Key。
-- 会话和节点：扫描、加载、计数、保存、状态更新、内容编辑与删除。
+- 会话和节点：扫描、加载、计数、保存、可读文件名、状态更新、内容编辑、整支导出与删除。
 - AI：创建会话和根问题、创建分支、重试。
 - Vault：文件监听、版本检查、锁和冲突处理。
 - 整理：生成结构化学习地图并写出 Markdown 总结。
@@ -71,16 +71,17 @@ learn-branch/
 <tauri-vault>/
 ├─ session-<sessionId>.md
 ├─ node-<nodeId>.md
-├─ node-<nodeId>.md
+├─ <可选的人类可读节点文件名>.md
 ├─ outputs/
 │  ├─ summary-<sessionId>-<timestamp>.md
+│  ├─ branches/<分支笔记名>.md
 │  └─ _failed/
 └─ .learnbranch-trash/
    └─ <timestamp>-<branchRootId>/
-      └─ node-<nodeId>.md
+      └─ <原节点文件名>.md
 ```
 
-Session 和 Node 使用 YAML frontmatter 保存结构化字段，节点 Markdown 正文保存已确认回答。当前 Schema 版本为 1。
+Session 和 Node 使用 YAML frontmatter 保存结构化字段，节点 Markdown 正文保存已确认回答。当前 Schema 版本为 1；新增的 `questionDescription` 与 `noteFileName` 都是可选字段，旧节点无需迁移。`question` 是图谱中的简短标题，`questionDescription` 是实际提交给模型的完整问题。
 
 ### AI 回答草稿
 
@@ -90,7 +91,11 @@ Session 和 Node 使用 YAML frontmatter 保存结构化字段，节点 Markdown
 <app-data>/answer-drafts/node-<nodeId>.json
 ```
 
-用户在编辑器中确认后，Rust 才把修改后的问题和回答写入 `node-*.md`，随后删除应用数据目录中的草稿。
+用户在编辑器中确认后，Rust 才把回答写入节点 Markdown，随后删除应用数据目录中的草稿。用户填写文件名时，Rust 会清理 Windows 非法字符并安全重命名节点文件；留空则保留现有文件名。Vault 根目录扫描同时兼容旧 `node-<id>.md` 和人类可读文件名。
+
+### 整支导出
+
+`export_branch_note` 将当前节点和全部后代按层级合并为 `outputs/branches/` 下的一份派生 Markdown。导出文件不替代节点源文件，也不会改变图谱数据；重名时自动追加编号。
 
 ### 删除与恢复
 
@@ -118,6 +123,8 @@ Session 和 Node 使用 YAML frontmatter 保存结构化字段，节点 Markdown
 ## 6. 配置与安全
 
 - `vault_path`、主题和最近会话等普通配置保存在 Tauri Store 的 `config.json`。
+- 对外主题枚举只有 `watercolor` 与 `dark`。内部 `theme_explicit` 只用于识别旧版自动写入的深色默认值；它不会通过 `AppConfig` 暴露给前端。
+- `set_theme` 会同时保存主题与明确选择标记；非法历史值回退为 `watercolor`。
 - DeepSeek API Key 存在操作系统凭据库，服务标识为 `com.learnbranch.desktop`。
 - `get_config` 只返回 `apiKeyConfigured`，不返回 API Key。
 - 历史可逆编码 Key 若仍存在于普通配置中，会被删除而不是迁移。
@@ -143,6 +150,8 @@ Session 和 Node 使用 YAML frontmatter 保存结构化字段，节点 Markdown
 │ 搜索、过滤    │ 问题、回答、元数据、操作       │ 缩放、布局、整理 │
 └──────────────┴──────────────────────────────┴────────────────┘
 ```
+
+水彩主题的应用背景使用 `public/textures/watercolor-paper.webp`，左右区域再叠加低透明度径向晕染。中央详情、编辑器和弹窗使用接近实色的暖象牙表面，确保长 Markdown 不受纹理干扰；深色主题继续使用原有暗色层级。
 
 - 图谱折叠后保留 48 px 导航栏。
 - 聚焦模式只显示节点详情。

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { createLearningSession } from '../services/ai';
 import { useSessionStore } from '../stores/sessionStore';
 
@@ -67,7 +68,7 @@ export default function CreateSessionDialog({
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div className="dialog-overlay" onClick={handleClose} role="presentation">
       <div
         className="dialog-content"
@@ -153,6 +154,7 @@ export default function CreateSessionDialog({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

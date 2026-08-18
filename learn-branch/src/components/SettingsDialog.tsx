@@ -7,6 +7,8 @@ import {
   setVaultPath,
   testApiConnection,
 } from '../services/config';
+import type { AppTheme } from '../services/config';
+import { useTheme } from '../theme/ThemeProvider';
 
 interface SettingsDialogProps {
   isOpen: boolean;
@@ -15,6 +17,7 @@ interface SettingsDialogProps {
 }
 
 export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: SettingsDialogProps) {
+  const { theme, setTheme } = useTheme();
   const [vaultPath, setVaultPathValue] = useState('');
   const [apiKey, setApiKeyValue] = useState('');
   const [apiKeyConfigured, setApiKeyConfigured] = useState(false);
@@ -71,6 +74,14 @@ export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: Sett
     });
   };
 
+  const chooseTheme = (nextTheme: AppTheme) => {
+    if (nextTheme === theme) return;
+    void run(async () => {
+      await setTheme(nextTheme);
+      setMessage(nextTheme === 'watercolor' ? '已切换到水彩纸主题。' : '已切换到深色主题。');
+    });
+  };
+
   const saveKey = () =>
     run(async () => {
       await setApiKey(apiKey);
@@ -111,6 +122,52 @@ export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: Sett
           </button>
         </div>
         <div className="dialog-body">
+          <fieldset className="theme-picker">
+            <legend>外观</legend>
+            <p className="form-hint">选择适合当前阅读环境的界面主题。</p>
+            <div className="theme-options">
+              <label className={`theme-option${theme === 'watercolor' ? ' selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="app-theme"
+                  value="watercolor"
+                  checked={theme === 'watercolor'}
+                  onChange={() => chooseTheme('watercolor')}
+                  disabled={busy}
+                />
+                <span className="theme-preview watercolor-preview" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <span className="theme-option-copy">
+                  <strong>水彩纸</strong>
+                  <small>暖象牙纸面，蓝灰与杏桃晕染</small>
+                </span>
+              </label>
+
+              <label className={`theme-option${theme === 'dark' ? ' selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="app-theme"
+                  value="dark"
+                  checked={theme === 'dark'}
+                  onChange={() => chooseTheme('dark')}
+                  disabled={busy}
+                />
+                <span className="theme-preview dark-preview" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <span className="theme-option-copy">
+                  <strong>深色</strong>
+                  <small>保留原有的深色学习工作区</small>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
           <div className="form-group">
             <label htmlFor="vault-path">Vault folder</label>
             <div className="settings-row">

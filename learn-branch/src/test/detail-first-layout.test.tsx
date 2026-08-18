@@ -14,6 +14,10 @@ vi.mock('../components/GraphCanvas', async (importOriginal) => {
   };
 });
 
+vi.mock('../theme/ThemeProvider', () => ({
+  useTheme: () => ({ theme: 'dark', setTheme: vi.fn() }),
+}));
+
 describe('detail-first workspace layout', () => {
   it('places compact graph nodes in vertical depth levels', () => {
     const nodes = [
@@ -73,5 +77,6 @@ describe('detail-first workspace layout', () => {
     await user.click(screen.getByRole('button', { name: '查看图例' }));
     expect(screen.getByText('问题类型')).not.toBeNull();
     expect(screen.getByRole('button', { name: '隐藏图例' })).not.toBeNull();
+    expect(screen.getByText('自上而下')).not.toBeNull();
   });
 });

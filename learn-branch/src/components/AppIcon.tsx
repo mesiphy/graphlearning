@@ -7,6 +7,7 @@ export type AppIconName =
   | 'chevron-left'
   | 'chevron-right'
   | 'edit'
+  | 'file-export'
   | 'fit'
   | 'folder'
   | 'hash'
@@ -48,6 +49,13 @@ const paths: Record<AppIconName, ReactNode> = {
     <>
       <path d="M12 20h9" />
       <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+    </>
+  ),
+  'file-export': (
+    <>
+      <path d="M6 3h8l4 4v5" />
+      <path d="M14 3v5h5M6 3v18h7" />
+      <path d="m14 17 3 3 4-5M17 20v-8" />
     </>
   ),
   fit: (

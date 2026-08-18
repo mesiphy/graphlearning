@@ -74,6 +74,102 @@ impl VaultManager {
         }
     }
 
+    /// Normalize a user-facing Markdown filename while keeping it inside the
+    /// configured Vault root. The returned value always includes `.md`.
+    pub fn normalize_markdown_file_name(file_name: &str) -> Result<String, VaultError> {
+        let trimmed = file_name.trim();
+        let stem = trimmed
+            .strip_suffix(".md")
+            .or_else(|| trimmed.strip_suffix(".MD"))
+            .unwrap_or(trimmed)
+            .trim();
+
+        let mut normalized = String::new();
+        let mut last_was_replacement = false;
+        for character in stem.chars().take(96) {
+            let forbidden = character.is_control()
+                || matches!(
+                    character,
+                    '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*'
+                );
+            if forbidden {
+                if !last_was_replacement {
+                    normalized.push('-');
+                }
+                last_was_replacement = true;
+            } else {
+                normalized.push(character);
+                last_was_replacement = false;
+            }
+        }
+
+        let normalized = normalized.trim_matches([' ', '.', '-']).trim().to_string();
+        if normalized.is_empty() {
+            return Err(VaultError::InvalidPath(
+                "Markdown file name cannot be empty".to_string(),
+            ));
+        }
+
+        let lowercase = normalized.to_ascii_lowercase();
+        let is_windows_reserved = matches!(lowercase.as_str(), "con" | "prn" | "aux" | "nul")
+            || (lowercase.len() == 4
+                && (lowercase.starts_with("com") || lowercase.starts_with("lpt"))
+                && matches!(lowercase.as_bytes()[3], b'1'..=b'9'));
+        if is_windows_reserved || lowercase.starts_with("session-") {
+            return Err(VaultError::InvalidPath(format!(
+                "Reserved Markdown file name: {normalized}"
+            )));
+        }
+
+        Ok(format!("{normalized}.md"))
+    }
+
+    pub fn default_node_file_name(node_id: &str) -> String {
+        format!("node-{node_id}.md")
+    }
+
+    pub fn node_file_name(node: &LearningNode) -> String {
+        node.note_file_name
+            .clone()
+            .unwrap_or_else(|| Self::default_node_file_name(&node.id))
+    }
+
+    fn apply_actual_node_file_name(node: &mut LearningNode, path: &Path) {
+        let actual_name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string());
+        let canonical_name = Self::default_node_file_name(&node.id);
+        node.note_file_name = actual_name.filter(|name| name != &canonical_name);
+    }
+
+    /// Resolve a node file by ID. Canonical legacy filenames are checked first,
+    /// then human-readable root-level Markdown notes are inspected.
+    pub fn find_node_path_in(vault_path: &Path, node_id: &str) -> Result<PathBuf, VaultError> {
+        Self::validate_record_id(node_id)?;
+        let canonical = vault_path.join(Self::default_node_file_name(node_id));
+        if canonical.is_file() {
+            return Ok(canonical);
+        }
+
+        for entry in fs::read_dir(vault_path)? {
+            let path = entry?.path();
+            if !path.is_file()
+                || path.extension().and_then(|extension| extension.to_str()) != Some("md")
+            {
+                continue;
+            }
+            if let Ok(node) = parse_node_file(&path) {
+                if node.id == node_id {
+                    return Ok(path);
+                }
+            }
+        }
+
+        Err(VaultError::InvalidPath(format!(
+            "Node file not found for ID: {node_id}"
+        )))
+    }
+
     /// Scan the vault directory and return all session IDs
     pub fn scan_sessions(&self) -> Result<Vec<String>, VaultError> {
         let vault_path = self
@@ -149,22 +245,32 @@ impl VaultManager {
             let entry = entry?;
             let path = entry.path();
 
-            // Look for node-*.md files
+            // Custom node filenames are allowed at the Vault root. Non-node
+            // Markdown notes are ignored when their frontmatter does not parse
+            // as a LearningNode.
             if path.is_file() {
                 if let Some(file_name) = path.file_name() {
                     let file_name = file_name.to_string_lossy();
-                    if file_name.starts_with("node-") && file_name.ends_with(".md") {
+                    if file_name.ends_with(".md") && !file_name.starts_with("session-") {
                         // Parse the node
                         match parse_node_file(&path) {
-                            Ok(node) => {
+                            Ok(mut node) => {
+                                Self::apply_actual_node_file_name(&mut node, &path);
                                 // Only include nodes from this session
                                 if node.session_id == session_id {
                                     nodes.insert(node.id.clone(), node);
                                 }
                             }
                             Err(e) => {
-                                // Log but don't fail - skip invalid nodes
-                                eprintln!("Failed to parse node file {}: {}", path.display(), e);
+                                // Canonical node files should always be valid;
+                                // arbitrary Obsidian notes are silently skipped.
+                                if file_name.starts_with("node-") {
+                                    eprintln!(
+                                        "Failed to parse node file {}: {}",
+                                        path.display(),
+                                        e
+                                    );
+                                }
                             }
                         }
                     }
@@ -183,16 +289,11 @@ impl VaultManager {
             .as_ref()
             .ok_or(VaultError::PathNotConfigured)?;
 
-        let node_file = vault_path.join(format!("node-{}.md", node_id));
+        let node_file = Self::find_node_path_in(vault_path, node_id)?;
 
-        if !node_file.exists() {
-            return Err(VaultError::InvalidPath(format!(
-                "Node file not found: {}",
-                node_file.display()
-            )));
-        }
-
-        parse_node_file(&node_file).map_err(|e| VaultError::Parse(e.to_string()))
+        let mut node = parse_node_file(&node_file).map_err(|e| VaultError::Parse(e.to_string()))?;
+        Self::apply_actual_node_file_name(&mut node, &node_file);
+        Ok(node)
     }
 }
 
@@ -205,7 +306,7 @@ impl Default for VaultManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::markdown::write_session_to_file;
+    use crate::markdown::{write_node_to_file, write_session_to_file};
     use crate::models::SessionStatus;
     use tempfile::tempdir;
 
@@ -239,6 +340,39 @@ mod tests {
         assert!(VaultManager::validate_record_id("../../outside").is_err());
         assert!(VaultManager::validate_record_id("C:\\outside").is_err());
         assert!(VaultManager::validate_record_id("valid-id_123").is_ok());
+    }
+
+    #[test]
+    fn normalizes_human_readable_markdown_file_names() {
+        assert_eq!(
+            VaultManager::normalize_markdown_file_name("  异步/编程：核心?.md  ").unwrap(),
+            "异步-编程：核心.md"
+        );
+        assert!(VaultManager::normalize_markdown_file_name("CON").is_err());
+        assert!(VaultManager::normalize_markdown_file_name("session-shadow").is_err());
+    }
+
+    #[test]
+    fn loads_nodes_saved_with_human_readable_file_names() {
+        let dir = tempdir().unwrap();
+        let mut manager = VaultManager::new().unwrap();
+        manager.set_vault_path(dir.path().to_path_buf()).unwrap();
+        let mut node = LearningNode::new(
+            "custom-name-node".to_string(),
+            "session-1".to_string(),
+            None,
+            "异步编程".to_string(),
+            "deepseek-chat".to_string(),
+        );
+        node.note_file_name = Some("异步编程.md".to_string());
+        write_node_to_file(&node, dir.path().join("异步编程.md")).unwrap();
+
+        let loaded = manager.load_node(&node.id).unwrap();
+        assert_eq!(loaded.note_file_name.as_deref(), Some("异步编程.md"));
+        assert!(manager
+            .load_nodes("session-1")
+            .unwrap()
+            .contains_key(&node.id));
     }
 
     #[test]

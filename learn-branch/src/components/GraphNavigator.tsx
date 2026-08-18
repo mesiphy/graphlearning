@@ -27,9 +27,12 @@ const GraphNavigator = memo(function GraphNavigator({
   return (
     <section className="graph-navigator" aria-label="节点图谱导航">
       <header className="graph-navigator-header">
-        <div>
-          <p className="workspace-label">图谱导航</p>
-          <strong>{nodes.length} 个节点</strong>
+        <div className="graph-navigator-title">
+          <AppIcon name="network" size={18} />
+          <div>
+            <p className="workspace-label">关系图谱</p>
+            <strong>{nodes.length} 个节点</strong>
+          </div>
         </div>
         <button
           type="button"

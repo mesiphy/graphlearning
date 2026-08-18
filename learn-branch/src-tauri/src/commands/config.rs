@@ -3,7 +3,7 @@
 use crate::commands::session::VaultManagerState;
 use crate::config::store::{
     clear_api_key as delete_api_key, load_config, save_config, set_api_key as save_api_key,
-    AppConfig,
+    set_theme as save_theme, AppConfig, AppTheme,
 };
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
@@ -51,4 +51,9 @@ pub async fn set_api_key(api_key: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn clear_api_key() -> Result<(), String> {
     delete_api_key()
+}
+
+#[tauri::command]
+pub async fn set_theme(app: AppHandle, theme: AppTheme) -> Result<(), String> {
+    save_theme(&app, theme)
 }

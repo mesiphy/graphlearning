@@ -1,10 +1,14 @@
 import { invoke } from '@tauri-apps/api/core';
 import { z } from 'zod';
+import { AppThemeSchema, type AppTheme } from '../theme/types';
+
+export { AppThemeSchema } from '../theme/types';
+export type { AppTheme } from '../theme/types';
 
 export const AppConfigSchema = z.object({
   vaultPath: z.string().nullable().optional(),
   apiKeyConfigured: z.boolean(),
-  theme: z.string(),
+  theme: AppThemeSchema,
   lastOpenedSession: z.string().nullable().optional(),
 });
 
@@ -16,6 +20,10 @@ export async function getConfig(): Promise<AppConfig> {
 
 export async function setVaultPath(path: string): Promise<void> {
   await invoke('set_vault_path', { path });
+}
+
+export async function setTheme(theme: AppTheme): Promise<void> {
+  await invoke('set_theme', { theme });
 }
 
 export async function setApiKey(apiKey: string): Promise<void> {

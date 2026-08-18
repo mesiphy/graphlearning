@@ -11,7 +11,7 @@ use crate::services::deepseek_client::{ChatMessage, DeepSeekClient};
 use crate::services::draft_store::{
     answer_draft_dir, delete_answer_draft, load_answer_draft, save_answer_draft, AnswerDraft,
 };
-use crate::vault::VaultLockManager;
+use crate::vault::{VaultLockManager, VaultManager};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -22,6 +22,7 @@ use tauri::{AppHandle, State};
 pub struct CreateBranchRequest {
     pub parent_node_id: String,
     pub question: String,
+    pub question_description: String,
     pub question_type: QuestionType,
     pub model: String,
     pub request_id: String,
@@ -161,7 +162,7 @@ async fn generate_node(
     persist_draft: bool,
     storage: GenerationStorage<'_>,
 ) -> Result<LearningNode, String> {
-    let node_path = storage.vault_path.join(format!("node-{}.md", node.id));
+    let node_path = storage.vault_path.join(VaultManager::node_file_name(&node));
 
     if persist_draft {
         persist_node(&node, &node_path, storage.owner, storage.lock_manager)?;
@@ -386,6 +387,12 @@ pub async fn create_branch(
     operation_state: State<'_, SessionOperationState>,
     app: AppHandle,
 ) -> Result<CreateBranchResponse, String> {
+    let question = request.question.trim().to_string();
+    let question_description = request.question_description.trim().to_string();
+    if question.is_empty() || question_description.is_empty() {
+        return Err("Branch question and question description are required".to_string());
+    }
+
     let (session_id, vault_path) = {
         let manager = vault_state
             .manager
@@ -427,7 +434,7 @@ pub async fn create_branch(
             .map_err(|error| format!("Failed to build context: {error}"))?;
     messages.push(ChatMessage {
         role: "user".to_string(),
-        content: request.question.clone(),
+        content: question_description.clone(),
     });
 
     let node_id = uuid::Uuid::new_v4().to_string();
@@ -435,9 +442,10 @@ pub async fn create_branch(
         node_id.clone(),
         session_id,
         Some(request.parent_node_id),
-        request.question,
+        question,
         request.model,
     );
+    node.question_description = Some(question_description);
     node.question_type = request.question_type;
     node.thinking_enabled = request.thinking_enabled;
     node.request_id = Some(request.request_id.clone());
@@ -504,7 +512,7 @@ pub async fn retry_branch(
     };
     messages.push(ChatMessage {
         role: "user".to_string(),
-        content: node.question.clone(),
+        content: node.prompt_question().to_string(),
     });
 
     node.request_id = Some(format!("req-{}", uuid::Uuid::new_v4()));

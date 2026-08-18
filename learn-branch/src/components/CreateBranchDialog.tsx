@@ -10,6 +10,7 @@ interface CreateBranchDialogProps {
   onClose: () => void;
   onSubmit: (
     question: string,
+    questionDescription: string,
     questionType: QuestionType,
     model: string,
     thinkingEnabled: boolean
@@ -39,6 +40,7 @@ const MODELS = [
 
 export function CreateBranchDialog({ isOpen, onClose, onSubmit }: CreateBranchDialogProps) {
   const [question, setQuestion] = useState('');
+  const [questionDescription, setQuestionDescription] = useState('');
   const [questionType, setQuestionType] = useState<QuestionType>('deepening');
   const [model, setModel] = useState('deepseek-chat');
   const [thinkingEnabled, setThinkingEnabled] = useState(false);
@@ -47,6 +49,7 @@ export function CreateBranchDialog({ isOpen, onClose, onSubmit }: CreateBranchDi
 
   const resetForm = () => {
     setQuestion('');
+    setQuestionDescription('');
     setQuestionType('deepening');
     setModel('deepseek-chat');
     setThinkingEnabled(false);
@@ -55,12 +58,18 @@ export function CreateBranchDialog({ isOpen, onClose, onSubmit }: CreateBranchDi
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!question.trim() || isSubmitting) return;
+    if (!question.trim() || !questionDescription.trim() || isSubmitting) return;
 
     setSubmitError(null);
     setIsSubmitting(true);
     try {
-      await onSubmit(question.trim(), questionType, model, thinkingEnabled);
+      await onSubmit(
+        question.trim(),
+        questionDescription.trim(),
+        questionType,
+        model,
+        thinkingEnabled
+      );
       resetForm();
       onClose();
     } catch (error) {
@@ -107,16 +116,33 @@ export function CreateBranchDialog({ isOpen, onClose, onSubmit }: CreateBranchDi
         <form onSubmit={handleSubmit}>
           <div className="dialog-body">
             <div className="form-group">
-              <label htmlFor="branch-question">分支问题 *</label>
-              <textarea
+              <label htmlFor="branch-question">问题（节点名称） *</label>
+              <input
                 id="branch-question"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="接下来想深入了解什么？"
+                placeholder="例如：异步编程的核心机制"
                 disabled={isSubmitting}
+                maxLength={60}
                 required
                 autoFocus
               />
+              <span className="form-hint">用于图谱节点和页面标题，建议控制在 20 个字以内。</span>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="branch-question-description">问题描述（发送给 AI） *</label>
+              <textarea
+                id="branch-question-description"
+                value={questionDescription}
+                onChange={(e) => setQuestionDescription(e.target.value)}
+                placeholder="完整描述你希望 AI 回答的问题、背景和具体要求。"
+                disabled={isSubmitting}
+                required
+              />
+              <span className="form-hint">
+                这里可以写较长内容；AI 实际接收的是问题描述，而不是上方的节点名称。
+              </span>
             </div>
 
             <div className="form-group">
@@ -178,7 +204,7 @@ export function CreateBranchDialog({ isOpen, onClose, onSubmit }: CreateBranchDi
             </button>
             <button
               type="submit"
-              disabled={!question.trim() || isSubmitting}
+              disabled={!question.trim() || !questionDescription.trim() || isSubmitting}
               className="primary-button"
             >
               {isSubmitting ? '创建中…' : '创建分支'}

@@ -58,7 +58,9 @@ export const LearningNodeSchema = z.object({
   parentId: z.string().nullable(),
 
   question: z.string(),
+  questionDescription: z.string().optional(),
   answerMarkdown: z.string(),
+  noteFileName: z.string().optional(),
 
   questionType: QuestionTypeSchema,
   learningStatus: LearningStatusSchema,
@@ -96,6 +98,12 @@ export const DeleteNodeResponseSchema = z.object({
   trashPath: z.string(),
 });
 export type DeleteNodeResponse = z.infer<typeof DeleteNodeResponseSchema>;
+
+export const ExportBranchResponseSchema = z.object({
+  relativePath: z.string(),
+  nodeCount: z.number(),
+});
+export type ExportBranchResponse = z.infer<typeof ExportBranchResponseSchema>;
 
 // ============================================================================
 // Helper Functions
@@ -138,7 +146,8 @@ export function isActiveSession(session: LearningSession): boolean {
  */
 export const CreateBranchRequestSchema = z.object({
   parentNodeId: z.string(),
-  question: z.string(),
+  question: z.string().trim().min(1).max(60),
+  questionDescription: z.string().trim().min(1),
   questionType: QuestionTypeSchema,
   model: z.string(),
   requestId: z.string(),

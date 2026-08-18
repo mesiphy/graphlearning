@@ -69,7 +69,7 @@ npm run check:all
 
 ## 数据兼容性
 
-不要把旧插件创建的会话目录直接作为 Tauri 数据目录。旧插件使用每会话独立的 `session.md`、`nodes/` 和 `outputs/`；当前 Tauri 在所选目录平铺 `session-*.md`、`node-*.md`，并共享一个 `outputs/`。
+不要把旧插件创建的会话目录直接作为 Tauri 数据目录。旧插件使用每会话独立的 `session.md`、`nodes/` 和 `outputs/`；当前 Tauri 在所选目录平铺 `session-*.md` 与节点 Markdown（默认 `node-*.md`，也支持可读文件名），并共享一个 `outputs/`。
 
 自动导入工具尚未实现。需要保留旧数据时，请让两套应用使用不同目录，且不要手工覆盖原文件。
 

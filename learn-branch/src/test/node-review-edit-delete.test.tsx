@@ -17,6 +17,7 @@ vi.mock('../services/nodes', () => ({
   loadAnswerDraft: vi.fn(),
   updateNodeContent: vi.fn(),
   deleteNodeSubtree: vi.fn(),
+  exportBranchNote: vi.fn(),
 }));
 
 const invokeMock = vi.mocked(invoke);
@@ -104,21 +105,36 @@ describe('node review, editing, and deletion', () => {
     invokeMock.mockResolvedValue({ [savedNode.id]: savedNode });
     useNodeStore.setState({ nodes: [pendingNode], selectedNodeId: pendingNode.id });
 
-    render(<NodeDetailPanel />);
+    const { container } = render(<NodeDetailPanel />);
     expect(await screen.findByText('这是 AI 初版草稿')).not.toBeNull();
-    await user.click(screen.getByRole('button', { name: '审核并保存' }));
+    const metadataSummary = screen.getByText('节点元数据');
+    const questionLabel = screen.getByText('问题', { selector: 'h3' });
+    expect(
+      metadataSummary.compareDocumentPosition(questionLabel) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).not.toBe(0);
+    expect(screen.getByText(/更新于/)).not.toBeNull();
+    expect(screen.getByRole('button', { name: '展开阅读' })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: '审核并编辑' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: '编辑或保存' }));
 
     const answerEditor = screen.getByLabelText('Markdown 回答');
+    const fileNameEditor = screen.getByLabelText('保存文件名称（可选）');
     expect((answerEditor as HTMLTextAreaElement).value).toBe(draft.answerMarkdown);
+    expect(screen.queryByLabelText('问题')).toBeNull();
+    const sharedScroller = container.ownerDocument.querySelector('.node-answer-editor-scroll');
+    expect(sharedScroller?.contains(answerEditor)).toBe(true);
+    expect(sharedScroller?.contains(screen.getByText('实时预览'))).toBe(true);
     await user.clear(answerEditor);
     await user.type(answerEditor, '# 人工确认稿');
+    await user.type(fileNameEditor, '同步与异步核心区别.md');
     await user.click(screen.getByRole('button', { name: '保存到 Obsidian' }));
 
     await waitFor(() => {
       expect(updateNodeContentMock).toHaveBeenCalledWith(
         pendingNode,
         pendingNode.question,
-        '# 人工确认稿'
+        '# 人工确认稿',
+        '同步与异步核心区别.md'
       );
     });
     expect(invokeMock).toHaveBeenCalledWith('load_nodes', { sessionId: pendingNode.sessionId });

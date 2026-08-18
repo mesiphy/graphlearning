@@ -13,8 +13,11 @@ LearnBranch 当前主线是 Tauri 2 + React 19 + Rust 桌面应用。它从根�
 - DeepSeek Chat 和 Reasoner 模型选择；
 - AI 回答进入应用数据目录草稿，人工确认后才写入 Vault；
 - Markdown 编辑与实时预览，已保存节点可继续修改；
+- 分支使用简短节点标题和独立问题描述，只有问题描述提交给 AI；
+- 节点笔记可选人类可读文件名，并可把当前整支导出为单一 Obsidian 笔记；
 - 外部文件修改和迟到 AI 响应的冲突保护；
 - 非根分支及后代恢复式删除；
+- 默认水彩纸主题与可切换的深色主题，选择会持久化；
 - 中央节点详情主工作区和右侧紧凑知识图谱；
 - 图谱缩放、平移、重排、折叠和详情聚焦模式；
 - Vault 实时监听、文件锁、版本检查；
@@ -65,11 +68,11 @@ npm run tauri dev
 ## 首次使用
 
 1. 在欢迎页选择一个专供 Tauri 使用的测试目录或 Obsidian Vault。
-2. 在设置中保存 DeepSeek API Key。
+2. 在设置中选择“水彩纸”或“深色”外观，并保存 DeepSeek API Key。
 3. 创建会话并输入根问题。
 4. AI 生成后，在中央详情区审核草稿。
-5. 修改 Markdown 并确认，回答才进入 `node-*.md`。
-6. 选中节点创建分支，或从右侧图谱工具栏整理会话。
+5. 修改 Markdown、按需设置笔记文件名并确认，回答才进入节点 Markdown。
+6. 选中节点创建分支、导出整支笔记，或从右侧图谱工具栏整理会话。
 
 不要直接选择旧插件的会话目录。两套磁盘布局当前不兼容，详见 [当前架构](../docs/architecture.md#5-与旧插件的兼容边界)。
 
@@ -95,18 +98,23 @@ npm run tauri dev
 <tauri-vault>/
 ├─ session-<sessionId>.md
 ├─ node-<nodeId>.md
+├─ <可选的人类可读节点文件名>.md
 ├─ outputs/
 │  ├─ summary-<sessionId>-<timestamp>.md
+│  ├─ branches/<分支笔记名>.md
 │  └─ _failed/
 └─ .learnbranch-trash/
 ```
 
 AI 回答草稿保存在 Tauri 应用数据目录的 `answer-drafts/`，不在确认前写入节点 Markdown 正文。API Key 存入操作系统凭据库，普通配置只记录是否已配置。
 
+主题偏好保存在 Tauri Store 的 `config.json`。水彩纸是新默认主题；用户明确选择深色后会持续保留该选择。
+
 ## 代码结构
 
 ```text
 learn-branch/
+├─ public/textures/   内置水彩纸 WebP 纹理
 ├─ src/
 │  ├─ components/       React 组件、图谱、编辑和删除对话框
 │  ├─ hooks/            Vault 同步 Hook
@@ -116,6 +124,7 @@ learn-branch/
 │  ├─ services/         Tauri IPC 封装
 │  ├─ stores/           Zustand 状态
 │  ├─ test/             前端测试
+│  ├─ theme/            主题类型与应用级 Provider
 │  └─ types/            Zod Schema 和类型
 └─ src-tauri/
    └─ src/
@@ -147,8 +156,8 @@ npm run check
 
 2026-08-17 验证快照：
 
-- 前端 9 个测试文件、34 项测试通过；
-- Rust 合计 100 项通过；
+- 前端 11 个测试文件、43 项测试通过；
+- Rust 合计 105 项通过；
 - 1 项依赖平台文件事件时序的 watcher 测试按设计忽略。
 
 分项命令：

@@ -58,7 +58,7 @@ impl BranchContextBuilder {
             // Add user question
             messages.push(ChatMessage {
                 role: "user".to_string(),
-                content: ancestor.question.clone(),
+                content: ancestor.prompt_question().to_string(),
             });
 
             // Add assistant answer (if available)
@@ -158,7 +158,9 @@ mod tests {
             session_id: "test-session".to_string(),
             parent_id,
             question: question.to_string(),
+            question_description: None,
             answer_markdown: answer.to_string(),
+            note_file_name: None,
             question_type: QuestionType::Deepening,
             learning_status: LearningStatus::Exploring,
             generation_status: GenerationStatus::Ready,

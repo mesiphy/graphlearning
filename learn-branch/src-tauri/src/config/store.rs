@@ -8,12 +8,37 @@ use tauri_plugin_store::StoreExt;
 const KEYRING_SERVICE: &str = "com.learnbranch.desktop";
 const KEYRING_USER: &str = "deepseek-api-key";
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AppTheme {
+    #[default]
+    Watercolor,
+    Dark,
+}
+
+impl AppTheme {
+    fn parse(value: Option<&str>) -> Option<Self> {
+        match value {
+            Some("watercolor") => Some(Self::Watercolor),
+            Some("dark") => Some(Self::Dark),
+            _ => None,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Watercolor => "watercolor",
+            Self::Dark => "dark",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
     pub vault_path: Option<String>,
     pub api_key_configured: bool,
-    pub theme: String,
+    pub theme: AppTheme,
     pub last_opened_session: Option<String>,
 }
 
@@ -22,9 +47,16 @@ impl Default for AppConfig {
         Self {
             vault_path: None,
             api_key_configured: false,
-            theme: "dark".to_string(),
+            theme: AppTheme::Watercolor,
             last_opened_session: None,
         }
+    }
+}
+
+fn resolve_theme(stored_theme: Option<&str>, explicit_marker: Option<bool>) -> (AppTheme, bool) {
+    match (explicit_marker, AppTheme::parse(stored_theme)) {
+        (Some(true), Some(theme)) => (theme, true),
+        _ => (AppTheme::Watercolor, false),
     }
 }
 
@@ -48,10 +80,19 @@ pub fn load_config(app: &tauri::AppHandle) -> Result<AppConfig, String> {
             .map_err(|error| format!("Failed to remove legacy API key: {error}"))?;
     }
 
-    let theme = store
+    let stored_theme = store
         .get("theme")
-        .and_then(|v| v.as_str().map(String::from))
-        .unwrap_or_else(|| "dark".to_string());
+        .and_then(|v| v.as_str().map(String::from));
+    let stored_explicit = store.get("theme_explicit").and_then(|v| v.as_bool());
+    let (theme, theme_explicit) = resolve_theme(stored_theme.as_deref(), stored_explicit);
+
+    if stored_theme.as_deref() != Some(theme.as_str()) || stored_explicit != Some(theme_explicit) {
+        store.set("theme", serde_json::json!(theme.as_str()));
+        store.set("theme_explicit", serde_json::json!(theme_explicit));
+        store
+            .save()
+            .map_err(|error| format!("Failed to migrate theme preference: {error}"))?;
+    }
     let last_opened_session = store
         .get("last_opened_session")
         .and_then(|v| v.as_str().map(String::from));
@@ -74,7 +115,7 @@ pub fn save_config(app: &tauri::AppHandle, config: &AppConfig) -> Result<(), Str
         store.set("vault_path", serde_json::json!(path));
     }
 
-    store.set("theme", serde_json::json!(config.theme));
+    store.set("theme", serde_json::json!(config.theme.as_str()));
 
     if let Some(ref session) = config.last_opened_session {
         store.set("last_opened_session", serde_json::json!(session));
@@ -85,6 +126,18 @@ pub fn save_config(app: &tauri::AppHandle, config: &AppConfig) -> Result<(), Str
         .map_err(|e| format!("Failed to save store: {}", e))?;
 
     Ok(())
+}
+
+pub fn set_theme(app: &tauri::AppHandle, theme: AppTheme) -> Result<(), String> {
+    let store = app
+        .store("config.json")
+        .map_err(|error| format!("Failed to access store: {error}"))?;
+
+    store.set("theme", serde_json::json!(theme.as_str()));
+    store.set("theme_explicit", serde_json::json!(true));
+    store
+        .save()
+        .map_err(|error| format!("Failed to save theme preference: {error}"))
 }
 
 fn api_key_entry() -> Result<Entry, String> {
@@ -138,9 +191,47 @@ mod tests {
     #[test]
     fn test_default_config() {
         let config = AppConfig::default();
-        assert_eq!(config.theme, "dark");
+        assert_eq!(config.theme, AppTheme::Watercolor);
         assert!(config.vault_path.is_none());
         assert!(!config.api_key_configured);
+    }
+
+    #[test]
+    fn legacy_default_dark_migrates_to_watercolor() {
+        assert_eq!(
+            resolve_theme(Some("dark"), None),
+            (AppTheme::Watercolor, false)
+        );
+    }
+
+    #[test]
+    fn explicit_dark_preference_is_preserved() {
+        assert_eq!(
+            resolve_theme(Some("dark"), Some(true)),
+            (AppTheme::Dark, true)
+        );
+    }
+
+    #[test]
+    fn invalid_explicit_theme_falls_back_to_watercolor() {
+        assert_eq!(
+            resolve_theme(Some("sepia"), Some(true)),
+            (AppTheme::Watercolor, false)
+        );
+    }
+
+    #[test]
+    fn public_theme_enum_rejects_empty_and_unknown_values() {
+        assert!(serde_json::from_str::<AppTheme>(r#"""#).is_err());
+        assert!(serde_json::from_str::<AppTheme>(r#""sepia""#).is_err());
+    }
+
+    #[test]
+    fn migrated_non_explicit_theme_remains_watercolor() {
+        assert_eq!(
+            resolve_theme(Some("watercolor"), Some(false)),
+            (AppTheme::Watercolor, false)
+        );
     }
 
     #[test]
@@ -148,7 +239,7 @@ mod tests {
         let config = AppConfig {
             vault_path: Some("C:/vault".to_string()),
             api_key_configured: true,
-            theme: "dark".to_string(),
+            theme: AppTheme::Dark,
             last_opened_session: None,
         };
 

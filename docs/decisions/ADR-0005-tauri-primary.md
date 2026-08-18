@@ -53,7 +53,7 @@ ADR-0004 为防止两条轨道状态混淆，曾把根插件定义为 `0.1.x` �
 
 ### 4. 数据兼容
 
-旧插件使用每会话目录中的 `session.md`、`nodes/`、`outputs/` 和 `canvases/`。当前 Tauri 在选定目录平铺 `session-*.md`、`node-*.md`，共享 `outputs/`，并使用 `.learnbranch-trash/`。
+旧插件使用每会话目录中的 `session.md`、`nodes/`、`outputs/` 和 `canvases/`。当前 Tauri 在选定目录平铺 `session-*.md` 与节点 Markdown（默认 `node-*.md`，也支持可读文件名），共享 `outputs/`，并使用 `.learnbranch-trash/`。
 
 因此：
 
@@ -76,4 +76,3 @@ ADR-0004 为防止两条轨道状态混淆，曾把根插件定义为 `0.1.x` �
 - 新工作不得再用两条轨道的阶段百分比相加描述进度。
 - 在迁移工具完成前，旧插件用户需要保留原目录和原插件读取能力。
 - Bridge/URL Protocol 降为可选能力，不阻塞核心 Tauri 原生验收。
-

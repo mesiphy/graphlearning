@@ -69,11 +69,7 @@ export default function WelcomePage() {
         <h1>Welcome to LearnBranch</h1>
         <p>A conversation branching and knowledge convergence learning tool</p>
 
-        {error && (
-          <div className="error-message" style={{ color: 'red', marginBottom: '1rem' }}>
-            {error}
-          </div>
-        )}
+        {error && <div className="error-message">{error}</div>}
 
         <div className="welcome-actions">
           <button className="primary-button" onClick={handleSelectVault}>
@@ -86,7 +82,7 @@ export default function WelcomePage() {
 
         <div className="welcome-hint">
           <p>Choose a folder where your learning sessions will be stored.</p>
-          <p style={{ fontSize: '0.9em', color: '#666' }}>
+          <p className="welcome-hint-detail">
             You can select an existing folder or create a new empty folder.
           </p>
         </div>

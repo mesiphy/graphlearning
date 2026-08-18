@@ -111,14 +111,23 @@ impl SummaryRenderer {
     ) -> String {
         if let Some(node) = node_map.get(node_id) {
             // Create a preview of the question (first 50 chars)
-            let preview = if node.question.len() > 50 {
-                format!("{}...", &node.question[..50])
+            let preview = if node.question.chars().count() > 50 {
+                format!("{}...", node.question.chars().take(50).collect::<String>())
             } else {
                 node.question.clone()
             };
 
             // Wiki link format: [[filename|display text]]
-            format!("[[node-{}|{}]]", node_id, preview)
+            let file_name = node
+                .note_file_name
+                .as_deref()
+                .and_then(|name| name.strip_suffix(".md"))
+                .unwrap_or_else(|| node.note_file_name.as_deref().unwrap_or(""));
+            if file_name.is_empty() {
+                format!("[[node-{}|{}]]", node_id, preview)
+            } else {
+                format!("[[{}|{}]]", file_name, preview)
+            }
         } else {
             // Fallback if node not found
             format!("[[node-{}]]", node_id)
@@ -157,7 +166,9 @@ mod tests {
                 session_id: "session-test".to_string(),
                 parent_id: None,
                 question: "What is Rust?".to_string(),
+                question_description: None,
                 answer_markdown: "Rust is a systems programming language.".to_string(),
+                note_file_name: None,
                 question_type: QuestionType::Root,
                 learning_status: LearningStatus::Understood,
                 generation_status: GenerationStatus::Ready,
@@ -178,7 +189,9 @@ mod tests {
                 session_id: "session-test".to_string(),
                 parent_id: Some("node-root".to_string()),
                 question: "What are Rust's key features?".to_string(),
+                question_description: None,
                 answer_markdown: "Memory safety and concurrency.".to_string(),
+                note_file_name: None,
                 question_type: QuestionType::Deepening,
                 learning_status: LearningStatus::Exploring,
                 generation_status: GenerationStatus::Ready,
@@ -278,7 +291,9 @@ mod tests {
             parent_id: None,
             question: "This is a very long question that should be truncated to fit in the link preview nicely"
                 .to_string(),
+            question_description: None,
             answer_markdown: "Answer".to_string(),
+            note_file_name: None,
             question_type: QuestionType::Root,
             learning_status: LearningStatus::Exploring,
             generation_status: GenerationStatus::Ready,

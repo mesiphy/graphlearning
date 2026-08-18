@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { LearningNode } from '../types';
 
@@ -7,7 +7,7 @@ interface EditNodeDialogProps {
   initialAnswer: string;
   isPendingDraft: boolean;
   onClose: () => void;
-  onSave: (question: string, answerMarkdown: string) => Promise<void>;
+  onSave: (answerMarkdown: string, fileName?: string) => Promise<void>;
 }
 
 export default function EditNodeDialog({
@@ -17,16 +17,24 @@ export default function EditNodeDialog({
   onClose,
   onSave,
 }: EditNodeDialogProps) {
-  const [question, setQuestion] = useState(node.question);
   const [answerMarkdown, setAnswerMarkdown] = useState(initialAnswer);
+  const [fileName, setFileName] = useState(node.noteFileName ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const answerEditorRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    setQuestion(node.question);
     setAnswerMarkdown(initialAnswer);
+    setFileName(node.noteFileName ?? '');
     setError(null);
-  }, [initialAnswer, node.id, node.question]);
+  }, [initialAnswer, node.id, node.noteFileName]);
+
+  useLayoutEffect(() => {
+    const editor = answerEditorRef.current;
+    if (!editor) return;
+    editor.style.height = 'auto';
+    editor.style.height = `${Math.max(420, editor.scrollHeight)}px`;
+  }, [answerMarkdown]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -38,12 +46,12 @@ export default function EditNodeDialog({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!question.trim() || saving) return;
+    if (saving) return;
 
     setSaving(true);
     setError(null);
     try {
-      await onSave(question.trim(), answerMarkdown);
+      await onSave(answerMarkdown, fileName.trim() || undefined);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '保存节点失败');
     } finally {
@@ -83,37 +91,43 @@ export default function EditNodeDialog({
 
           <div className="dialog-body node-editor-body">
             {error && <div className="error-message">{error}</div>}
-            <div className="form-group node-question-editor">
-              <label htmlFor="node-question">问题</label>
-              <textarea
-                id="node-question"
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
+            <div className="form-group node-file-name-control">
+              <label htmlFor="node-file-name">保存文件名称（可选）</label>
+              <input
+                id="node-file-name"
+                value={fileName}
+                onChange={(event) => setFileName(event.target.value)}
+                placeholder={`${node.question}.md`}
                 disabled={saving}
-                rows={3}
-                autoFocus
+                maxLength={100}
               />
+              <span className="form-hint">
+                留空时保留现有文件名；填写后会保存为便于在 Obsidian 中识别的 Markdown 文件。
+              </span>
             </div>
-
-            <div className="node-answer-editor-grid">
-              <div className="node-editor-pane">
-                <label htmlFor="node-answer">Markdown 回答</label>
-                <textarea
-                  id="node-answer"
-                  value={answerMarkdown}
-                  onChange={(event) => setAnswerMarkdown(event.target.value)}
-                  disabled={saving}
-                  spellCheck="false"
-                />
-              </div>
-              <div className="node-editor-pane">
-                <span className="node-editor-label">实时预览</span>
-                <div className="node-editor-preview markdown-body">
-                  {answerMarkdown.trim() ? (
-                    <ReactMarkdown>{answerMarkdown}</ReactMarkdown>
-                  ) : (
-                    <p className="empty-preview">回答为空</p>
-                  )}
+            <div className="node-answer-editor-scroll">
+              <div className="node-answer-editor-grid">
+                <div className="node-editor-pane">
+                  <label htmlFor="node-answer">Markdown 回答</label>
+                  <textarea
+                    ref={answerEditorRef}
+                    id="node-answer"
+                    value={answerMarkdown}
+                    onChange={(event) => setAnswerMarkdown(event.target.value)}
+                    disabled={saving}
+                    spellCheck="false"
+                    autoFocus
+                  />
+                </div>
+                <div className="node-editor-pane">
+                  <span className="node-editor-label">实时预览</span>
+                  <div className="node-editor-preview markdown-body">
+                    {answerMarkdown.trim() ? (
+                      <ReactMarkdown>{answerMarkdown}</ReactMarkdown>
+                    ) : (
+                      <p className="empty-preview">回答为空</p>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -123,7 +137,7 @@ export default function EditNodeDialog({
             <button type="button" onClick={onClose} disabled={saving}>
               取消
             </button>
-            <button type="submit" className="primary-button" disabled={!question.trim() || saving}>
+            <button type="submit" className="primary-button" disabled={saving}>
               {saving ? '保存中...' : '保存到 Obsidian'}
             </button>
           </div>

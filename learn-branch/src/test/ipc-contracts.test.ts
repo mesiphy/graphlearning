@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { createBranch, createLearningSession, retryBranch } from '../services/ai';
-import { getConfig } from '../services/config';
-import { deleteNodeSubtree, loadAnswerDraft, updateNodeContent } from '../services/nodes';
+import { getConfig, setTheme } from '../services/config';
+import {
+  deleteNodeSubtree,
+  exportBranchNote,
+  loadAnswerDraft,
+  updateNodeContent,
+} from '../services/nodes';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
@@ -66,6 +71,7 @@ describe('Tauri IPC contracts', () => {
     await createBranch({
       parentNodeId: 'node-1',
       question: 'Follow up?',
+      questionDescription: 'Explain this follow-up question in detail.',
       questionType: 'deepening',
       model: 'deepseek-chat',
       requestId: 'request-2',
@@ -99,6 +105,12 @@ describe('Tauri IPC contracts', () => {
     expect(config).not.toHaveProperty('deepseekApiKey');
   });
 
+  it('persists only a validated public theme value', async () => {
+    invokeMock.mockResolvedValue(undefined);
+    await setTheme('watercolor');
+    expect(invokeMock).toHaveBeenCalledWith('set_theme', { theme: 'watercolor' });
+  });
+
   it('loads an app-local answer draft without sending note content', async () => {
     invokeMock.mockResolvedValue({
       nodeId: node.id,
@@ -123,6 +135,31 @@ describe('Tauri IPC contracts', () => {
       expectedQuestion: node.question,
       expectedAnswerMarkdown: node.answerMarkdown,
       expectedUpdatedAt: node.updatedAt,
+      owner: 'learnbranch-frontend',
+    });
+  });
+
+  it('passes a human-readable filename when the user chooses one', async () => {
+    invokeMock.mockResolvedValue({ ...node, noteFileName: '异步编程.md' });
+
+    await updateNodeContent(node, node.question, node.answerMarkdown, '异步编程.md');
+    expect(invokeMock).toHaveBeenCalledWith(
+      'update_node_content',
+      expect.objectContaining({ fileName: '异步编程.md' })
+    );
+  });
+
+  it('exports the selected subtree as one branch note', async () => {
+    invokeMock.mockResolvedValue({
+      relativePath: 'outputs/branches/异步编程-分支笔记.md',
+      nodeCount: 4,
+    });
+
+    const result = await exportBranchNote(node.id, '异步编程-分支笔记');
+    expect(result.nodeCount).toBe(4);
+    expect(invokeMock).toHaveBeenCalledWith('export_branch_note', {
+      nodeId: node.id,
+      fileName: '异步编程-分支笔记',
       owner: 'learnbranch-frontend',
     });
   });
