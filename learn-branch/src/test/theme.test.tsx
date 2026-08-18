@@ -4,7 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppThemeSchema } from '../services/config';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
-import { getGraphThemeStyle, getNodeDimensions, getNodePalette } from '../utils/nodeStyles';
+import { getGraphNodeSizes, getGraphThemeStyle, getNodePalette } from '../utils/nodeStyles';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
@@ -137,11 +137,14 @@ describe('application theme', () => {
   it('provides distinct but coordinated graph palettes', () => {
     expect(getNodePalette('watercolor').questionType.root).toBe('#4e7895');
     expect(getNodePalette('dark').questionType.root).toBe('#38bdf8');
-    expect(getGraphThemeStyle('watercolor').nodeText).toBe('#26343c');
-    expect(getGraphThemeStyle('dark').nodeText).toBe('#e8eaed');
-    expect(getGraphThemeStyle('watercolor').nodeShape).toBe('round-rectangle');
-    expect(getGraphThemeStyle('watercolor').selectedBackground).toBe('transparent');
+    expect(getGraphThemeStyle('watercolor').nodeText).toBe('#2f3d42');
+    expect(getGraphThemeStyle('dark').nodeText).toBe('#dbe5ef');
+    expect(getGraphThemeStyle('watercolor').nodeShape).toBe('ellipse');
+    expect(getGraphThemeStyle('watercolor').nodeSelected).toBe('#bd6949');
     expect(getGraphThemeStyle('dark').nodeShape).toBe('ellipse');
-    expect(getNodeDimensions('root', 'watercolor', true)).toEqual({ width: 118, height: 46 });
+    expect(getGraphThemeStyle('watercolor').edgeWidth).toBeGreaterThanOrEqual(1.3);
+    expect(getGraphThemeStyle('watercolor').edgeOpacity).toBeGreaterThanOrEqual(0.7);
+    expect(getGraphThemeStyle('watercolor').dimmedEdgeOpacity).toBeGreaterThanOrEqual(0.5);
+    expect(getGraphNodeSizes(true)).toEqual({ regular: 12, root: 16, hover: 16, selected: 21 });
   });
 });

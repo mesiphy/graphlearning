@@ -41,32 +41,52 @@ export const NODE_COLOR_PALETTES = {
 
 export const GRAPH_THEME_STYLES = {
   dark: {
-    nodeText: '#e8eaed',
-    selectedNodeText: '#e8eaed',
-    selectedBackground: 'data(bgColor)',
-    selectedBorder: '#6ee7b7',
-    selectedOutline: 'transparent',
-    activeOverlay: '#38bdf8',
-    edge: '#1e2636',
+    nodeText: '#dbe5ef',
+    nodeNeutral: '#94a3b8',
+    nodeRoot: '#7dd3fc',
+    nodeSelected: '#fb923c',
+    nodeHover: '#cbd5e1',
+    nodeSurface: '#101621',
+    statusExploring: '#38bdf8',
+    statusUncertain: '#fbbf24',
+    edge: '#7f91a8',
+    activeEdge: '#fb923c',
+    neighborEdge: '#67c7ec',
     nodeShape: 'ellipse',
     nodeFontFamily: 'Microsoft YaHei, PingFang SC, Segoe UI, sans-serif',
-    nodeBackgroundOpacity: 1,
-    edgeWidth: 2,
-    arrowScale: 1,
+    edgeWidth: 1.35,
+    edgeOpacity: 0.72,
+    neighborEdgeWidth: 1.85,
+    neighborEdgeOpacity: 0.9,
+    activeEdgeWidth: 2.4,
+    activeEdgeOpacity: 0.96,
+    dimmedOpacity: 0.58,
+    dimmedEdgeOpacity: 0.46,
+    labelBackground: '#101621',
   },
   watercolor: {
-    nodeText: '#26343c',
-    selectedNodeText: '#203747',
-    selectedBackground: 'transparent',
-    selectedBorder: 'data(borderColor)',
-    selectedOutline: '#a8bdc9',
-    activeOverlay: '#718da1',
-    edge: '#756958',
-    nodeShape: 'round-rectangle',
+    nodeText: '#2f3d42',
+    nodeNeutral: '#667983',
+    nodeRoot: '#3f718f',
+    nodeSelected: '#bd6949',
+    nodeHover: '#4f6976',
+    nodeSurface: '#fcf7ed',
+    statusExploring: '#3f718f',
+    statusUncertain: '#9a7439',
+    edge: '#67777b',
+    activeEdge: '#a95639',
+    neighborEdge: '#507b92',
+    nodeShape: 'ellipse',
     nodeFontFamily: 'STXingkai, HuaWen XingKai, STKaiti, KaiTi, Noto Serif SC, serif',
-    nodeBackgroundOpacity: 0,
-    edgeWidth: 1.4,
-    arrowScale: 0.72,
+    edgeWidth: 1.35,
+    edgeOpacity: 0.72,
+    neighborEdgeWidth: 1.8,
+    neighborEdgeOpacity: 0.88,
+    activeEdgeWidth: 2.35,
+    activeEdgeOpacity: 0.96,
+    dimmedOpacity: 0.62,
+    dimmedEdgeOpacity: 0.5,
+    labelBackground: '#fbf6ec',
   },
 } as const;
 
@@ -92,53 +112,8 @@ export function getBorderColor(learningStatus: LearningStatus, theme: AppTheme):
   return getNodePalette(theme).learningStatus[learningStatus];
 }
 
-/**
- * Get border width based on learning status
- */
-export function getBorderWidth(learningStatus: LearningStatus): number {
-  if (learningStatus === 'todo') return 1;
-  if (learningStatus === 'understood') return 3;
-  return 2;
-}
-
-export function getBorderStyle(learningStatus: LearningStatus): 'solid' | 'dashed' {
-  return learningStatus === 'uncertain' ? 'dashed' : 'solid';
-}
-
-/**
- * Get node size based on question type
- * Root nodes are larger to emphasize hierarchy
- */
-export function getNodeSize(questionType: QuestionType): number {
-  return questionType === 'root' ? 80 : 60;
-}
-
-/**
- * Keep the dark graph circular while the watercolor graph uses paper-label nodes.
- */
-export function getNodeDimensions(
-  questionType: QuestionType,
-  theme: AppTheme,
-  compact: boolean
-): { width: number; height: number } {
-  if (theme === 'dark') {
-    const size = getNodeSize(questionType);
-    return { width: size, height: size };
-  }
-
-  if (compact) {
-    return questionType === 'root' ? { width: 118, height: 46 } : { width: 104, height: 42 };
-  }
-
-  return questionType === 'root' ? { width: 138, height: 52 } : { width: 120, height: 46 };
-}
-
-/**
- * Get node label with truncation
- */
-export function getNodeLabel(question: string, maxLength: number = 30): string {
-  if (question.length <= maxLength) {
-    return question;
-  }
-  return question.slice(0, maxLength) + '...';
+export function getGraphNodeSizes(compact: boolean) {
+  return compact
+    ? { regular: 12, root: 16, hover: 16, selected: 21 }
+    : { regular: 15, root: 20, hover: 20, selected: 25 };
 }

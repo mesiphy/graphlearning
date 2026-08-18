@@ -1,11 +1,11 @@
 import AppIcon from './AppIcon';
 
 interface GraphToolbarProps {
-  onZoomIn: () => void;
-  onZoomOut: () => void;
   onFitView: () => void;
   onResetLayout: () => void;
   onOrganize?: () => void;
+  onToggleLegend?: () => void;
+  legendOpen?: boolean;
   compact?: boolean;
 }
 
@@ -13,22 +13,16 @@ interface GraphToolbarProps {
  * Toolbar for graph canvas controls
  */
 export default function GraphToolbar({
-  onZoomIn,
-  onZoomOut,
   onFitView,
   onResetLayout,
   onOrganize,
+  onToggleLegend,
+  legendOpen = false,
   compact = false,
 }: GraphToolbarProps) {
   return (
     <div className={`graph-toolbar${compact ? ' compact' : ''}`} aria-label="图谱操作">
       <div className="graph-toolbar-actions">
-        <button className="toolbar-button" onClick={onZoomIn} title="放大" aria-label="放大">
-          <AppIcon name="zoom-in" />
-        </button>
-        <button className="toolbar-button" onClick={onZoomOut} title="缩小" aria-label="缩小">
-          <AppIcon name="zoom-out" />
-        </button>
         <button
           className="toolbar-button"
           onClick={onFitView}
@@ -46,25 +40,27 @@ export default function GraphToolbar({
           <AppIcon name="layout" />
         </button>
         {onOrganize && (
-          <>
-            <div className="toolbar-divider" />
-            <button
-              className="toolbar-button"
-              onClick={onOrganize}
-              title="整理会话"
-              aria-label="整理会话"
-            >
-              <AppIcon name="branch" />
-            </button>
-          </>
+          <button
+            className="toolbar-button"
+            onClick={onOrganize}
+            title="整理会话"
+            aria-label="整理会话"
+          >
+            <AppIcon name="branch" />
+          </button>
+        )}
+        {onToggleLegend && (
+          <button
+            className={`toolbar-button${legendOpen ? ' active' : ''}`}
+            onClick={onToggleLegend}
+            title={legendOpen ? '隐藏图例' : '查看图例'}
+            aria-label={legendOpen ? '隐藏图例' : '查看图例'}
+            aria-expanded={legendOpen}
+          >
+            <AppIcon name="info" />
+          </button>
         )}
       </div>
-      {compact && (
-        <div className="graph-layout-status">
-          <span>布局</span>
-          <strong>自上而下</strong>
-        </div>
-      )}
     </div>
   );
 }
