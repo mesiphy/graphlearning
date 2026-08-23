@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>LearnBranch — Interactive Wireframe</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="prototype-stage" aria-label="LearnBranch interactive prototype">
+      <section class="app-window" aria-label="LearnBranch application window">
+        <header class="window-bar">
+          <div class="brand-mark">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="5.5"></circle>
+              <path d="m14.6 14.6 4 4"></path>
+              <path d="M7.5 11.5c1.7-1 3.3-1 5 0"></path>
+            </svg>
+            <span>LearnBranch</span>
+          </div>
+          <div class="window-actions" aria-hidden="true">
+            <span class="window-minimize"></span>
+            <span class="window-maximize"></span>
+            <span class="window-close">×</span>
+          </div>
+        </header>
+
+        <div class="app-body" id="app-body">
+          <aside class="sidebar" aria-label="Primary navigation">
+            <nav class="nav-list">
+              <button class="nav-item nav-item--section" type="button" data-nav="home">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4.5 10.5 12 4l7.5 6.5"></path>
+                  <path d="M6.5 9.5v9h11v-9M10 18.5v-5h4v5"></path>
+                </svg>
+                <span>Home</span>
+              </button>
+
+              <button class="nav-item is-active" type="button" data-nav="home" aria-current="page">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4.5 10.5 12 4l7.5 6.5"></path>
+                  <path d="M6.5 9.5v9h11v-9M10 18.5v-5h4v5"></path>
+                </svg>
+                <span>Home</span>
+              </button>
+
+              <button class="nav-item" type="button" data-nav="map">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m4 6 5-2 6 2 5-2v14l-5 2-6-2-5 2Z"></path>
+                  <path d="M9 4v14M15 6v14"></path>
+                </svg>
+                <span>Map</span>
+              </button>
+
+              <button class="nav-item" type="button" data-nav="notes">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 4.5h9l3 3v12H6Z"></path>
+                  <path d="M15 4.5v3h3M9 11h6M9 14.5h5"></path>
+                </svg>
+                <span>Notes</span>
+              </button>
+
+              <button class="nav-item" type="button" data-nav="search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="10.5" cy="10.5" r="5.7"></circle>
+                  <path d="m14.8 14.8 4.2 4.2"></path>
+                </svg>
+                <span>Search</span>
+              </button>
+
+              <button class="nav-item" type="button" data-nav="settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="2.7"></circle>
+                  <path
+                    d="M12 3.8v2M12 18.2v2M3.8 12h2M18.2 12h2M6.2 6.2l1.4 1.4M16.4 16.4l1.4 1.4M17.8 6.2l-1.4 1.4M7.6 16.4l-1.4 1.4"
+                  ></path>
+                </svg>
+                <span>Settings</span>
+              </button>
+            </nav>
+
+            <button class="nav-item sidebar-help" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="8"></circle>
+                <path d="M9.7 9.2a2.5 2.5 0 1 1 3.2 2.4c-.9.4-.9 1.1-.9 2"></path>
+                <circle cx="12" cy="16.8" r=".5" fill="currentColor" stroke="none"></circle>
+              </svg>
+              <span>Help</span>
+            </button>
+          </aside>
+
+          <section class="page page-home" data-page="home" aria-labelledby="sessions-heading">
+            <div class="content-column">
+              <h1 id="sessions-heading">My Learning Sessions</h1>
+
+              <div class="session-list" id="session-list">
+                <button class="session-card" type="button" data-session="transformer">
+                  <span class="session-card__copy">
+                    <strong>Transformer Learning</strong>
+                    <small>12 nodes&nbsp;&nbsp;•&nbsp;&nbsp;2 hours ago</small>
+                  </span>
+                  <span class="kebab" aria-label="Session menu">⋮</span>
+                </button>
+
+                <button class="session-card" type="button" data-session="deep-learning">
+                  <span class="session-card__copy">
+                    <strong>Deep Learning Basics</strong>
+                    <small>8 nodes&nbsp;&nbsp;•&nbsp;&nbsp;1 day ago</small>
+                  </span>
+                  <span class="kebab" aria-label="Session menu">⋮</span>
+                </button>
+              </div>
+
+              <div class="empty-state" aria-label="Empty session state example">
+                <svg viewBox="0 0 32 32" aria-hidden="true">
+                  <path d="M5.5 10.5h21l-1.5 15H7Z"></path>
+                  <path d="M10 10.5 12 7h8l2 3.5"></path>
+                </svg>
+                <strong>No learning sessions yet.</strong>
+                <span>Create your first session to get started!</span>
+              </div>
+
+              <button class="outline-button create-session-trigger" type="button" data-open-create>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14"></path>
+                </svg>
+                <span>Create New Learning Session</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="page page-map" data-page="map" aria-label="Learning map" hidden>
+            <header class="map-toolbar">
+              <button
+                class="icon-button"
+                type="button"
+                aria-label="Back to sessions"
+                data-page-link="home"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"></path></svg>
+              </button>
+              <strong class="map-session-title">Transformer Learning</strong>
+              <button class="search-control" type="button" data-page-link="search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="10.5" cy="10.5" r="5.5"></circle>
+                  <path d="m14.5 14.5 4 4"></path>
+                </svg>
+                <span>Search nodes...</span>
+              </button>
+              <button class="toolbar-button" type="button" data-page-link="search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 5h14l-5.5 6v6l-3 2v-8Z"></path>
+                </svg>
+                Filter
+              </button>
+              <button class="toolbar-button" type="button" data-page-link="detail">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M18 9a7 7 0 1 0 1 6M18 5v4h-4"></path>
+                </svg>
+                Focus
+              </button>
+              <button class="icon-button" type="button" aria-label="More options">
+                <span class="kebab">⋮</span>
+              </button>
+            </header>
+
+            <div class="map-layout">
+              <section class="graph-canvas" aria-label="Session node graph">
+                <svg
+                  class="node-graph"
+                  viewBox="0 0 560 460"
+                  role="img"
+                  aria-label="Learning session node relationship graph"
+                >
+                  <defs>
+                    <linearGradient id="exploring-fill" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="50%" stop-color="#111"></stop>
+                      <stop offset="50%" stop-color="#fff"></stop>
+                    </linearGradient>
+                  </defs>
+                  <g class="graph-edges" aria-hidden="true">
+                    <path d="M150 105 137 246 132 366"></path>
+                    <path d="M154 104 300 236"></path>
+                  </g>
+                  <g
+                    class="node-hit"
+                    role="button"
+                    tabindex="0"
+                    data-node="root"
+                    transform="translate(150 96)"
+                  >
+                    <circle class="node-body node-ready" r="13"></circle>
+                    <text x="23" y="5">Root</text>
+                  </g>
+                  <g
+                    class="node-hit"
+                    role="button"
+                    tabindex="0"
+                    data-node="branch1"
+                    transform="translate(137 246)"
+                  >
+                    <circle class="node-body node-ready" r="13"></circle>
+                    <text x="23" y="5">Branch1</text>
+                  </g>
+                  <g
+                    class="node-hit"
+                    role="button"
+                    tabindex="0"
+                    data-node="branch2"
+                    transform="translate(300 236)"
+                  >
+                    <circle class="node-body node-exploring" r="15"></circle>
+                    <text x="25" y="5">Branch2</text>
+                  </g>
+                  <g
+                    class="node-hit is-selected"
+                    role="button"
+                    tabindex="0"
+                    data-node="current"
+                    transform="translate(132 366)"
+                  >
+                    <circle class="node-body node-todo" r="17"></circle>
+                    <text x="25" y="5">Current</text>
+                  </g>
+                  <g id="dynamic-nodes"></g>
+                </svg>
+
+                <div class="status-legend" aria-label="Node status legend">
+                  <span><i class="legend-dot is-ready"></i>Ready</span>
+                  <span><i class="legend-dot is-exploring"></i>Exploring</span>
+                  <span><i class="legend-dot is-todo"></i>Todo</span>
+                </div>
+              </section>
+
+              <aside class="node-panel" aria-label="Current node detail panel">
+                <header class="node-panel-header" data-page-link="detail" tabindex="0">
+                  <span class="eyeline"><i class="solid-dot"></i>Current Node</span>
+                  <h2 data-node-title>Scaled Dot-Product Attention</h2>
+                </header>
+
+                <section class="node-panel-section">
+                  <strong>1. Node Note</strong>
+                  <button class="outline-button panel-action" type="button" data-open-note>
+                    Open Node Note
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M8 16 17 7M11 7h6v6"></path>
+                    </svg>
+                  </button>
+                  <small>Path:&nbsp; <span data-node-path>Root / Branch1 / Current</span></small>
+                </section>
+
+                <section class="node-panel-section">
+                  <strong>2. Source Note</strong>
+                  <button class="outline-button panel-action" type="button" data-open-source>
+                    Open Source Note
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M8 16 17 7M11 7h6v6"></path>
+                    </svg>
+                  </button>
+                  <small
+                    >Path:&nbsp;
+                    <span data-source-path>Root / Branch1 / Current / Source</span></small
+                  >
+                </section>
+
+                <section class="node-panel-section">
+                  <strong>3. Ancestor Path</strong>
+                  <div class="breadcrumb-box">
+                    <span>Root</span><b>→</b><span>Branch1</span><b>→</b
+                    ><span data-node-short>Current</span>
+                  </div>
+                </section>
+
+                <section class="node-panel-section">
+                  <strong>4. Create Branch</strong>
+                  <form class="branch-form" data-branch-form>
+                    <input
+                      type="text"
+                      placeholder="New branch name..."
+                      aria-label="New branch name"
+                    />
+                    <button class="outline-button" type="submit">Create</button>
+                  </form>
+                </section>
+
+                <section class="node-panel-section node-metadata">
+                  <strong>5. Metadata</strong>
+                  <div class="metadata-grid">
+                    <span>Status: &nbsp;● Ready</span><span>Created: &nbsp;2 hours ago</span>
+                    <span>Type: &nbsp;Explanation</span><span>Updated: &nbsp;30 min ago</span>
+                    <span>Children: &nbsp;<b data-child-count>2</b> nodes</span
+                    ><span>Depth: &nbsp;2</span>
+                  </div>
+                </section>
+              </aside>
+            </div>
+          </section>
+
+          <section
+            class="page page-detail"
+            data-page="detail"
+            aria-label="Node detail close-up"
+            hidden
+          >
+            <article class="detail-closeup">
+              <header class="node-panel-header detail-header">
+                <span class="eyeline"><i class="solid-dot"></i>Current Node</span>
+                <button
+                  class="icon-button detail-close"
+                  type="button"
+                  aria-label="Close node detail"
+                  data-page-link="map"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18"></path>
+                  </svg>
+                </button>
+                <h2 data-node-title>Scaled Dot-Product Attention</h2>
+              </header>
+
+              <section class="node-panel-section">
+                <strong>1. Node Note</strong>
+                <button class="outline-button panel-action" type="button" data-open-note>
+                  Open Node Note
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 16 17 7M11 7h6v6"></path>
+                  </svg>
+                </button>
+                <small>Path:&nbsp; <span data-node-path>Root / Branch1 / Current</span></small>
+              </section>
+              <section class="node-panel-section">
+                <strong>2. Source Note</strong>
+                <button class="outline-button panel-action" type="button" data-open-source>
+                  Open Source Note
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 16 17 7M11 7h6v6"></path>
+                  </svg>
+                </button>
+                <small
+                  >Path:&nbsp;
+                  <span data-source-path>Root / Branch1 / Current / Source</span></small
+                >
+              </section>
+              <section class="node-panel-section">
+                <strong>3. Ancestor Path</strong>
+                <div class="breadcrumb-box">
+                  <span>Root</span><b>→</b><span>Branch1</span><b>→</b
+                  ><span data-node-short>Current</span>
+                </div>
+              </section>
+              <section class="node-panel-section">
+                <strong>4. Create Branch</strong>
+                <form class="branch-form" data-branch-form>
+                  <input
+                    type="text"
+                    placeholder="New branch name..."
+                    aria-label="New branch name"
+                  />
+                  <button class="outline-button" type="submit">Create</button>
+                </form>
+              </section>
+              <section class="node-panel-section node-metadata">
+                <strong>5. Metadata</strong>
+                <div class="metadata-grid">
+                  <span>Status: &nbsp;● Ready</span><span>Created: &nbsp;2 hours ago</span>
+                  <span>Type: &nbsp;Explanation</span><span>Updated: &nbsp;30 min ago</span>
+                  <span>Children: &nbsp;<b data-child-count>2</b> nodes</span
+                  ><span>Depth: &nbsp;2</span>
+                </div>
+              </section>
+            </article>
+          </section>
+
+          <section class="page page-editor" data-page="editor" aria-label="Node note editor" hidden>
+            <header class="editor-topline">
+              <span data-editor-path>Root / Branch1 / Current</span>
+              <span>Saved&nbsp; ✓</span>
+            </header>
+            <div class="editor-title-field">
+              <label for="note-title">Title</label>
+              <input id="note-title" type="text" value="Scaled Dot-Product Attention" />
+            </div>
+            <div class="editor-workspace">
+              <section class="editor-main">
+                <div class="format-toolbar" aria-label="Formatting toolbar">
+                  <button type="button" data-format="**">B</button>
+                  <button type="button" data-format="*"><i>I</i></button>
+                  <button type="button" data-format="__"><u>U</u></button>
+                  <button type="button" data-format="## ">H1</button>
+                  <button type="button" data-format="### ">H2</button>
+                  <button type="button" data-format="- ">•</button>
+                  <button type="button" data-format="1. ">1.</button>
+                  <button type="button" data-format="[]">↗</button>
+                  <button type="button" data-format="![]">▧</button>
+                </div>
+                <textarea id="note-body" aria-label="Node note content">
+## Definition
+Scaled Dot-Product Attention is the core mechanism in Transformer models that computes attention scores between query and key vectors.
+
+## Formula
+Attention(Q, K, V) = softmax((QKᵀ) / √dₖ) V
+
+## Notes
+- Q: Query matrix
+- K: Key matrix
+- V: Value matrix</textarea>
+              </section>
+              <aside class="editor-side">
+                <section>
+                  <strong>Quick Actions</strong>
+                  <button class="outline-button side-action" type="button" data-page-link="map">
+                    ▣ Add to Map
+                  </button>
+                  <button class="outline-button side-action" type="button" data-quick-branch>
+                    ⌘ Create Branch
+                  </button>
+                  <button class="outline-button side-action" type="button" data-open-source>
+                    ↗ Link Source
+                  </button>
+                </section>
+                <section class="editor-info">
+                  <strong>Node Info</strong>
+                  <span>Status: ● Ready</span>
+                  <span>Type: Explanation</span>
+                  <span>Children: <b data-child-count>2</b></span>
+                  <span>Created: 2h ago</span>
+                </section>
+              </aside>
+            </div>
+            <footer class="editor-actions">
+              <button class="outline-button compact-button" type="button" data-page-link="detail">
+                Cancel
+              </button>
+              <button
+                class="outline-button compact-button striped-action"
+                type="button"
+                id="save-note"
+              >
+                Save Note
+              </button>
+            </footer>
+          </section>
+
+          <section
+            class="page page-search"
+            data-page="search"
+            aria-label="Search and filter"
+            hidden
+          >
+            <header class="search-toolbar">
+              <button
+                class="icon-button"
+                type="button"
+                aria-label="Back to map"
+                data-page-link="map"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"></path></svg>
+              </button>
+              <label class="search-input-wrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="10.5" cy="10.5" r="5.5"></circle>
+                  <path d="m14.5 14.5 4 4"></path>
+                </svg>
+                <input id="node-search" type="search" value="attention" aria-label="Search nodes" />
+              </label>
+              <span class="toolbar-button is-label"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 5h14l-5.5 6v6l-3 2v-8Z"></path></svg
+                >Filter</span
+              >
+              <label class="sort-label"
+                >Sort:
+                <select id="result-sort" aria-label="Sort results">
+                  <option value="relevance">Relevance</option>
+                  <option value="newest">Newest</option>
+                </select>
+              </label>
+            </header>
+            <div class="search-layout">
+              <section class="results-panel">
+                <p>Found&nbsp; <b id="result-count">5</b>&nbsp; results</p>
+                <div class="result-list" id="result-list"></div>
+              </section>
+              <aside class="filters-panel">
+                <strong>Filters</strong>
+                <fieldset>
+                  <legend>Status</legend>
+                  <label
+                    ><input type="checkbox" value="ready" data-status-filter /> Ready (2)</label
+                  >
+                  <label
+                    ><input type="checkbox" value="exploring" data-status-filter checked />
+                    Exploring (1)</label
+                  >
+                  <label><input type="checkbox" value="todo" data-status-filter /> Todo (2)</label>
+                </fieldset>
+                <fieldset>
+                  <legend>Type</legend>
+                  <label
+                    ><input type="checkbox" value="explanation" data-type-filter /> Explanation
+                    (3)</label
+                  >
+                  <label
+                    ><input type="checkbox" value="question" data-type-filter /> Question (1)</label
+                  >
+                  <label
+                    ><input type="checkbox" value="resource" data-type-filter /> Resource (1)</label
+                  >
+                </fieldset>
+                <fieldset>
+                  <legend>Date</legend>
+                  <select id="date-filter" aria-label="Filter by date">
+                    <option value="all">Any time</option>
+                    <option value="3">Last 3 days</option>
+                    <option value="1">Today</option>
+                  </select>
+                </fieldset>
+                <button class="outline-button clear-filters" type="button" id="clear-filters">
+                  Clear Filters
+                </button>
+              </aside>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <div class="modal-layer" id="create-modal" aria-hidden="true">
+      <div class="modal-scrim" data-close-create></div>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="create-title">
+        <header class="modal-header">
+          <h2 id="create-title">Create New Learning Session</h2>
+          <button
+            class="icon-button modal-close"
+            type="button"
+            aria-label="Close dialog"
+            data-close-create
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </header>
+
+        <form id="create-session-form">
+          <label class="field">
+            <span>Session Name</span>
+            <input
+              id="session-name"
+              name="sessionName"
+              type="text"
+              placeholder="Enter session name..."
+              autocomplete="off"
+            />
+          </label>
+
+          <label class="field">
+            <span>Description (Optional)</span>
+            <textarea
+              name="description"
+              placeholder="What will you learn in this session?"
+            ></textarea>
+          </label>
+
+          <fieldset class="template-fieldset">
+            <legend>Template (Optional)</legend>
+            <div class="template-grid">
+              <button
+                class="template-card is-selected"
+                type="button"
+                data-template="blank"
+                aria-pressed="true"
+              >
+                <svg class="template-icon" viewBox="0 0 48 48" aria-hidden="true">
+                  <path d="M13 5.5h15l8 8v29H13Z"></path>
+                  <path d="M28 5.5v8h8"></path>
+                </svg>
+                <span>Blank Session</span>
+              </button>
+
+              <button
+                class="template-card"
+                type="button"
+                data-template="notes"
+                aria-pressed="false"
+              >
+                <svg class="template-icon" viewBox="0 0 48 48" aria-hidden="true">
+                  <path d="M12 5.5h17l7 7v30H12Z"></path>
+                  <path d="M29 5.5v7h7M18 20h12M18 25h12M18 30h9"></path>
+                </svg>
+                <span>From Notes</span>
+              </button>
+
+              <button
+                class="template-card"
+                type="button"
+                data-template="import"
+                aria-pressed="false"
+              >
+                <svg class="template-icon" viewBox="0 0 48 48" aria-hidden="true">
+                  <path
+                    d="M13 32.5a8 8 0 0 1 1.5-15.8A11 11 0 0 1 35.7 20 6.5 6.5 0 0 1 35 33"
+                  ></path>
+                  <path d="M24 38V23M18.5 28.5 24 23l5.5 5.5M17 42h14"></path>
+                </svg>
+                <span>Import Data</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <div class="modal-actions">
+            <button class="outline-button compact-button" type="button" data-close-create>
+              Cancel
+            </button>
+            <button
+              class="outline-button compact-button primary-button"
+              id="create-submit"
+              type="submit"
+              disabled
+            >
+              Create Session
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
