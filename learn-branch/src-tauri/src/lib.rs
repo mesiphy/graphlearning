@@ -46,9 +46,7 @@ async fn test_deepseek_api() -> Result<String, String> {
         }],
     };
 
-    let response = client
-        .post("https://api.deepseek.com/v1/chat/completions")
-        .header("Authorization", format!("Bearer {}", api_key))
+    let response = services::deepseek_client::authorized_deepseek_post(&client, &api_key)
         .header("Content-Type", "application/json")
         .json(&request_body)
         .send()

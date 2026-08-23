@@ -16,8 +16,8 @@
 | 范围 | 2026-08-18 本地结果 |
 | --- | --- |
 | 根目录旧插件 | 31 个 Vitest 文件，154 项通过 |
-| Tauri 前端 | 13 个 Vitest 文件，53 项通过 |
-| Tauri Rust | 合计 120 项通过；1 项平台文件监听测试按设计忽略 |
+| Tauri 前端 | 13 个 Vitest 文件，54 项通过 |
+| Tauri Rust | 合计 122 项通过；1 项平台文件监听测试按设计忽略 |
 | 桌面统一门禁 | ESLint、Prettier、TypeScript、Vitest、rustfmt、Clippy、Rust tests、无安装包原生构建 |
 | Windows 分发 | 0.1.0 → 0.1.1 NSIS 安装/升级、降级阻断、卸载/重装、冷启动和强制终止恢复通过；签名为临时 QA 证书 |
 

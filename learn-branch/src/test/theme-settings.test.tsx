@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { invoke } from '@tauri-apps/api/core';
@@ -15,6 +16,19 @@ vi.mock('../theme/ThemeProvider', () => ({
 }));
 
 const invokeMock = vi.mocked(invoke);
+
+function SettingsHarness() {
+  const [isOpen, setIsOpen] = useState(true);
+
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(true)}>
+        Open settings
+      </button>
+      <SettingsDialog isOpen={isOpen} onClose={() => setIsOpen(false)} />
+    </>
+  );
+}
 
 describe('settings theme picker', () => {
   beforeEach(() => {
@@ -52,5 +66,30 @@ describe('settings theme picker', () => {
     await user.click(screen.getByRole('radio', { name: /深色/ }));
 
     await waitFor(() => expect(screen.getByText('无法保存主题')).not.toBeNull());
+  });
+
+  it('clears an unsaved API key before closing the dialog', async () => {
+    const user = userEvent.setup();
+    invokeMock
+      .mockResolvedValueOnce({
+        vaultPath: 'C:/vault',
+        apiKeyConfigured: false,
+        theme: 'watercolor',
+        lastOpenedSession: null,
+      })
+      .mockImplementationOnce(() => new Promise<never>(() => {}));
+    render(<SettingsHarness />);
+
+    await screen.findByDisplayValue('C:/vault');
+    const input = screen.getByLabelText('DeepSeek API key');
+    const secret = ['temporary', 'runtime', 'credential', '9d31'].join('-');
+    await user.type(input, secret);
+    expect((input as HTMLInputElement).value).toBe(secret);
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Open settings' }));
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(2));
+
+    expect((screen.getByLabelText('DeepSeek API key') as HTMLInputElement).value).toBe('');
   });
 });

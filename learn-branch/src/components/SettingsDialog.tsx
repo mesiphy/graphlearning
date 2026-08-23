@@ -35,6 +35,7 @@ export default function SettingsDialog({
   const dialogBusy = busy || importBusy;
 
   useEffect(() => {
+    setApiKeyValue('');
     if (!isOpen) return;
     let cancelled = false;
     void getConfig()
@@ -42,7 +43,6 @@ export default function SettingsDialog({
         if (cancelled) return;
         setVaultPathValue(config.vaultPath ?? '');
         setApiKeyConfigured(config.apiKeyConfigured);
-        setApiKeyValue('');
         setMessage(null);
         setError(null);
       })
@@ -65,6 +65,11 @@ export default function SettingsDialog({
     } finally {
       setBusy(false);
     }
+  };
+
+  const closeDialog = () => {
+    setApiKeyValue('');
+    onClose();
   };
 
   const chooseVault = async () => {
@@ -116,7 +121,11 @@ export default function SettingsDialog({
   if (!isOpen) return null;
 
   return (
-    <div className="dialog-overlay" onClick={dialogBusy ? undefined : onClose} role="presentation">
+    <div
+      className="dialog-overlay"
+      onClick={dialogBusy ? undefined : closeDialog}
+      role="presentation"
+    >
       <div
         className="dialog-content settings-dialog"
         onClick={(event) => event.stopPropagation()}
@@ -128,7 +137,7 @@ export default function SettingsDialog({
           <h2 id="settings-title">Settings</h2>
           <button
             className="close-button"
-            onClick={onClose}
+            onClick={closeDialog}
             aria-label="Close"
             disabled={dialogBusy}
           >
@@ -231,7 +240,7 @@ export default function SettingsDialog({
           {error && <div className="error-message">{error}</div>}
         </div>
         <div className="dialog-footer">
-          <button type="button" onClick={onClose} disabled={dialogBusy}>
+          <button type="button" onClick={closeDialog} disabled={dialogBusy}>
             Done
           </button>
         </div>

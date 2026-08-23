@@ -43,10 +43,25 @@ pub struct ChatChoice {
 }
 
 /// DeepSeek API client
-#[derive(Debug)]
 pub struct DeepSeekClient {
     api_key: String,
     client: reqwest::Client,
+}
+
+impl std::fmt::Debug for DeepSeekClient {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DeepSeekClient")
+            .field("api_key", &"[REDACTED]")
+            .finish_non_exhaustive()
+    }
+}
+
+pub(crate) fn authorized_deepseek_post(
+    client: &reqwest::Client,
+    api_key: &str,
+) -> reqwest::RequestBuilder {
+    client.post(DEEPSEEK_API_URL).bearer_auth(api_key)
 }
 
 impl DeepSeekClient {
@@ -124,10 +139,7 @@ impl DeepSeekClient {
             request_body["temperature"] = serde_json::json!(temp);
         }
 
-        let result = self
-            .client
-            .post(DEEPSEEK_API_URL)
-            .header("Authorization", format!("Bearer {}", self.api_key))
+        let result = authorized_deepseek_post(&self.client, &self.api_key)
             .header("Content-Type", "application/json")
             .json(&request_body)
             .send()
@@ -228,6 +240,31 @@ mod tests {
     fn test_client_creation() {
         let client = DeepSeekClient::new("test-key".to_string());
         assert!(client.is_ok());
+    }
+
+    #[test]
+    fn debug_output_redacts_api_key() {
+        let secret = ["sensitive", "debug", "credential", "7f09"].join("-");
+        let client = DeepSeekClient::new(secret.clone()).unwrap();
+        let output = format!("{client:?}");
+
+        assert!(output.contains("[REDACTED]"));
+        assert!(!output.contains(&secret));
+    }
+
+    #[test]
+    fn authorization_header_is_sensitive_and_redacted_from_debug_output() {
+        let secret = ["sensitive", "header", "credential", "52c1"].join("-");
+        let request = authorized_deepseek_post(&reqwest::Client::new(), &secret)
+            .build()
+            .unwrap();
+        let authorization = request
+            .headers()
+            .get(reqwest::header::AUTHORIZATION)
+            .unwrap();
+
+        assert!(authorization.is_sensitive());
+        assert!(!format!("{request:?}").contains(&secret));
     }
 
     #[test]
