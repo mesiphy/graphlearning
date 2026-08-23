@@ -1,6 +1,6 @@
 # LearnBranch 快速开始
 
-本文面向当前 Tauri 桌面主线。应用仍处于开发阶段，需要从源码启动。
+本文面向当前 Tauri 桌面主线。应用仍处于 Alpha 前阶段，可以从源码启动；创建首个 `desktop-v*` GitHub Pre-release 后，也可以下载 Windows 安装包体验。
 
 ## 1. 环境要求
 
@@ -11,9 +11,23 @@
 - 一个单独用于 Tauri 的空目录或测试 Obsidian Vault。
 - DeepSeek API Key。
 
-macOS 和 Linux 当前有 CI 编译门禁，但尚未完成安装包、签名和完整原生交互验收。
+首轮 Alpha 只支持 Windows 11 x64。macOS、Linux、Windows 10 和 Windows ARM64 不在本轮支持结论内，即使部分平台存在 CI 编译门禁。
 
-## 2. 安装依赖
+## 2. 从 GitHub Releases 安装 Windows Alpha
+
+Windows Alpha 下载页为 [GitHub Releases](https://github.com/mesiphy/graphlearning/releases)。只有标题包含 `Windows` 和 `unsigned Alpha`、标签以 `desktop-v` 开头的 Release 才是桌面安装包；`plugin-v` 是旧版 Obsidian 插件。
+
+首轮安装包没有生产代码签名，Windows Defender SmartScreen 可能显示未知发布者。下载后先使用 Release 中的 `SHA256SUMS.txt` 核对安装器：
+
+```powershell
+$installer = Get-ChildItem -Filter 'LearnBranch_*_x64-setup.exe' -File
+Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256
+Get-Content -LiteralPath .\SHA256SUMS.txt
+```
+
+仅当两个 SHA-256 值一致、下载来源确为本项目 GitHub Release，并且你愿意接受未签名 Alpha 的风险时才继续安装。完整发布边界见 [Windows Alpha 发布](windows-alpha-release.md)。
+
+## 3. 安装源码依赖
 
 在 PowerShell 中执行：
 
@@ -24,7 +38,7 @@ npm install
 
 如果是干净检出且需要完全按锁文件安装，可以使用 `npm ci`。
 
-## 3. 启动
+## 4. 启动
 
 ```powershell
 npm run tauri dev
@@ -40,7 +54,7 @@ npm run dev
 
 它只启动前端页面。浏览器没有 Tauri IPC 环境，选择目录、读取 Vault 和凭据库操作会失败。
 
-## 4. 处理 5173 端口占用
+## 5. 处理 5173 端口占用
 
 若终端显示 `Port 5173 is already in use`，通常是上一次 Vite 或 Tauri 开发进程仍在运行。
 
@@ -60,7 +74,7 @@ npm run tauri dev
 
 如果显示的进程不是当前项目，请不要结束它；应先关闭对应应用或调整其配置。重新执行 `npm install` 不会解决端口占用。
 
-## 5. 首次配置
+## 6. 首次配置
 
 1. 在欢迎页选择一个专供 Tauri 使用的文件夹。
 2. 打开右上角设置，选择“水彩纸”或“深色”外观，并保存 DeepSeek API Key。
@@ -71,9 +85,9 @@ npm run tauri dev
 
 水彩纸是新默认主题。主题在设置中即时切换并持久化；用户明确选择深色后，后续启动仍会使用深色。
 
-旧 Obsidian 插件的数据布局与当前 Tauri 不兼容。不要直接选择旧插件会话目录，也不要让两套应用同时写入同一批会话文件。
+旧 Obsidian 插件的数据布局不能直接作为当前 Tauri Vault。需要迁移时，在设置页使用“旧插件数据导入”；不要手工改名覆盖文件，也不要让两套应用同时写入同一批会话。
 
-## 6. 核心使用流程
+## 7. 核心使用流程
 
 ### 创建和确认回答
 
@@ -117,11 +131,31 @@ outputs/summary-<sessionId>-<timestamp>.md
 
 生成失败时，诊断输出可能保存在 `outputs/_failed/`。这些文件可能包含学习内容，不应提交到公共仓库。
 
-## 7. 停止应用
+### 导出 Obsidian Canvas
+
+在右侧图谱工具栏点击“导出 Obsidian Canvas”。应用会从当前磁盘会话重新校验完整树，并写入：
+
+```text
+outputs/canvas/learning-map-<时间戳>[-编号].canvas
+```
+
+每次导出都创建新快照，不覆盖你在 Obsidian 中移动或编辑过的旧 Canvas。文件节点指向实际的节点 Markdown；会话已有总结时也会附加总结节点。
+
+### 导入旧插件数据
+
+1. 先选择用于接收数据的当前 Tauri Vault。
+2. 打开设置，在“旧插件数据导入”中选择旧 Vault、`AI Learning`、`Sessions`、单个会话目录或包含会话目录的父目录。
+3. 查看待导入会话、节点、输出和阻断问题；存在未知 Schema、重复 ID、损坏树或目标冲突时不能导入。
+4. 确认后点击“备份并导入”。应用会先在当前 Vault 的 `.learnbranch-import-backups/` 创建并校验源数据备份，再写入当前格式。
+5. 导入完成后会话列表刷新；再次扫描相同未变化源目录会显示“已导入”，不会重复写入。
+
+导入只读取旧目录，不会修改旧 `session.md`、`nodes/` 或 `outputs/`。这是单向迁移工具，不是两套应用之间的同步功能。
+
+## 8. 停止应用
 
 关闭桌面窗口后，在启动它的终端按 `Ctrl+C`，确认 Vite 和 Tauri 开发进程都已退出。这样可以避免下次启动再次占用 5173 端口。
 
-## 8. 下一步
+## 9. 下一步
 
 - 当前功能与限制：[当前开发状态](project-status.md)
 - 自动检查和人工验收：[测试与人工验收](testing.md)

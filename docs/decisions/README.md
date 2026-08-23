@@ -15,7 +15,6 @@ ADR 记录做出决策时的背景。旧 ADR 不因实现演进而重写历史�
 - `learn-branch/` 是主要开发和产品体验轨道。
 - 根目录 Obsidian 插件只接受关键缺陷、安全和必要兼容性修复。
 - Tauri 与旧插件的现有目录布局不能直接互换，必须隔离使用。
-- Tauri 尚未完成分发和 Alpha 验收，不能因成为主线而宣称已可公开发布。
+- Tauri 可以发布明确标注为未签名的 Windows GitHub Alpha，但尚未完成许可证选择和用户 Alpha，不能宣称已成为稳定开源版本。
 
 当前实现事实见 [项目状态](../project-status.md) 和 [当前架构](../architecture.md)。
-

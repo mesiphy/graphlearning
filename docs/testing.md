@@ -1,7 +1,7 @@
 # LearnBranch 测试与人工验收
 
-> 更新日期：2026-08-17
-> 当前自动测试基线：根插件 154/154；Tauri 前端 43/43；Rust 105 项通过、1 项平台监听测试按设计忽略。
+> 更新日期：2026-08-23
+> 当前自动测试基线：根插件 154/154；Tauri 前端 53/53；Rust 120 项通过、1 项平台监听测试按设计忽略。
 
 测试数量是本次文档更新时的快照，后续以命令实际输出为准。
 
@@ -45,6 +45,8 @@ npm run desktop:build
 - 浏览器中的 Vite 页面不能替代 Tauri 原生验收。
 
 ## 3. M1 人工验收清单
+
+2026-08-18 的一次性关闭证据见 [M1 原生闭环验收记录](m1-native-acceptance-2026-08-18.md)。以下清单继续保留，供后续发布产物回归使用。
 
 ### 启动和配置
 
@@ -109,14 +111,30 @@ npm run desktop:build
 - [ ] 输出写入新的时间戳文件，不覆盖旧总结。
 - [ ] 无效响应不会写成正式总结，失败材料只进入 `outputs/_failed/`。
 
-## 4. M2/M3 发布前补充
+## 4. M2 数据与 Obsidian 验收
 
-- Canvas Schema、确定性布局和 Obsidian 打开测试。
-- 旧插件导入的预览、幂等、回滚和损坏输入测试。
-- Windows 安装、签名、升级、卸载和冷启动。
-- macOS/Linux 原生验证完成前，不把 CI 编译等同于平台支持。
+2026-08-18 的关闭证据见 [M2 数据与 Obsidian 验收记录](m2-data-obsidian-acceptance-2026-08-18.md)。回归时至少覆盖：
 
-## 5. 文档验收
+- [ ] Canvas Schema、确定性布局、50 节点无重叠、版本化文件名和 Session 最新路径。
+- [ ] 原生窗口连续导出不覆盖旧 Canvas，导入会话也可导出。
+- [ ] `.canvas` 可在当前支持的 Obsidian 桌面版打开，file node 能加载对应 Markdown。
+- [ ] 旧插件目录扫描先预览，未确认前不写目标。
+- [ ] 导入前备份逐文件可校验，源目录字节保持不变。
+- [ ] 重复导入幂等；未知 Schema、重复 ID、损坏树和目标冲突写前阻断。
+- [ ] 注入中途失败后只回滚本批次目标，并保留备份。
+- [ ] 960×640 下设置导入区无横向溢出，按钮和状态可访问。
+
+## 5. M3 发布前补充
+
+- [x] Windows 当前用户 NSIS 构建、QA 签名、干净安装、冷启动、升级、降级阻断、卸载、重装和数据保留；见 [M3 Windows 分发验收记录](m3-windows-distribution-acceptance-2026-08-19.md)。
+- [x] 强制终止后，待审核草稿、配置和 Vault 文件可从已安装产物恢复。
+- [ ] `desktop-v*` 标签从干净检出生成唯一 Windows NSIS、manifest 和 `SHA256SUMS.txt`。
+- [ ] Release 标题和正文明确标注 `unsigned Alpha`、Windows 11 x64 范围和 SmartScreen 风险。
+- [ ] 从 GitHub Release 下载产物后重新核对 SHA-256，并回归安装、升级、卸载和外部 Vault 数据保留。
+- [ ] 项目所有者选择开源许可证并加入仓库。
+- 生产代码签名、自动更新、macOS/Linux/Windows ARM64 验收不阻塞首轮 Windows Alpha。
+
+## 6. 文档验收
 
 文档变更还应执行：
 

@@ -11,6 +11,10 @@
 | [当前架构](architecture.md) | 实际代码结构、数据流、磁盘布局、安全边界和界面布局 |
 | [开发路线图](roadmap.md) | Tauri 主线后续里程碑和退出条件 |
 | [测试与人工验收](testing.md) | 自动质量门禁和原生窗口人工验收清单 |
+| [Windows Alpha 发布](windows-alpha-release.md) | GitHub unsigned prerelease 的范围、版本、校验、发布步骤和用户提示 |
+| [M1 原生闭环验收记录](m1-native-acceptance-2026-08-18.md) | Windows 原生真实 API、冲突、重试、恢复和整理的脱敏关闭证据 |
+| [M2 数据与 Obsidian 验收记录](m2-data-obsidian-acceptance-2026-08-18.md) | Canvas、旧插件导入、备份、幂等、回滚和 Obsidian 打开的脱敏关闭证据 |
+| [M3 Windows 分发验收记录](m3-windows-distribution-acceptance-2026-08-19.md) | NSIS 构建、QA 签名、安装、升级、降级阻断、卸载和恢复的脱敏证据 |
 | [架构决策](decisions/README.md) | 当前有效 ADR、适用范围和被取代关系 |
 | [历史文档归档](archive/README.md) | 旧插件、阶段记录和原型设计快照 |
 

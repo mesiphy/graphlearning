@@ -1,22 +1,25 @@
 # LearnBranch 当前开发状态
 
-> 更新日期：2026-08-17
+> 更新日期：2026-08-23
 > 状态口径：以当前代码、可重复自动门禁和已保存的人工证据为准。
 
 ## 结论
 
 `learn-branch/` Tauri 桌面端是当前主要开发和产品体验轨道。根目录 Obsidian 插件保留为旧版维护轨道，只处理严重缺陷、数据安全和必要兼容性问题。
 
-“Tauri 是主线”不表示已经具备公开发布条件。当前需要源码和开发工具链启动，真实 API 原生闭环、Canvas、旧数据导入、安装签名和 Tauri 用户 Alpha 尚未完成。
+“Tauri 是主线”不表示已经完成用户验证。M1 真实 API 原生闭环、M2 数据/Obsidian 交付和 M3 Windows 当前用户安装技术链已经通过。近期目标已调整为公开源码，并通过 GitHub Releases 提供明确标注为未签名的 Windows Alpha 安装包；生产代码签名、自动更新和跨平台分发不再阻塞首轮 Alpha。
+
+代码当前仍为 `UNLICENSED`。在仓库中公开源码不等同于获得开源许可证；首次对外宣称“开源”前必须由项目所有者选择并加入许可证。
 
 ## 自动验证基线
 
-| 范围 | 2026-08-17 本地结果 |
+| 范围 | 2026-08-18 本地结果 |
 | --- | --- |
 | 根目录旧插件 | 31 个 Vitest 文件，154 项通过 |
-| Tauri 前端 | 11 个 Vitest 文件，43 项通过 |
-| Tauri Rust | 合计 105 项通过；1 项平台文件监听测试按设计忽略 |
+| Tauri 前端 | 13 个 Vitest 文件，53 项通过 |
+| Tauri Rust | 合计 120 项通过；1 项平台文件监听测试按设计忽略 |
 | 桌面统一门禁 | ESLint、Prettier、TypeScript、Vitest、rustfmt、Clippy、Rust tests、无安装包原生构建 |
+| Windows 分发 | 0.1.0 → 0.1.1 NSIS 安装/升级、降级阻断、卸载/重装、冷启动和强制终止恢复通过；签名为临时 QA 证书 |
 
 测试数是时间点快照，后续以 [测试文档](testing.md) 中命令的实际输出为准。
 
@@ -60,29 +63,56 @@
 - Markdown/YAML 解析和写入、实时文件监听、版本检测、文件锁和冲突提示。
 - 会话整理生成学习顺序、核心洞察、未解决问题和带来源的版本化 Markdown。
 - 无效整理输出不会写成正式总结，可进入 `outputs/_failed/` 供本地排查。
+- 标准 JSON Canvas 1.0 导出使用确定性布局、Vault 相对 file node、父子有向边和可选总结节点；输出版本化保存到 `outputs/canvas/`。
+- 旧插件导入支持只读扫描和预览、写前备份、批次回滚、导入 marker 与幂等重扫；未知 Schema、重复 ID、损坏树和目标冲突会阻断写入。
 - 普通配置存入 Tauri Store；DeepSeek Key 存入操作系统凭据库。
 - 配置 IPC 只返回 `apiKeyConfigured`，不回传 Key。
 - Tauri CSP、产品标识、窗口尺寸和最小尺寸已配置。
 
-## 待人工闭环
+## M1 原生闭环验收
 
-以下能力有自动化或隔离 IPC 证据，但仍不能标记为产品验收完成：
+2026-08-18 已在 Windows 原生 Tauri 窗口完成真实测试 Key 闭环：
 
-1. Windows 原生窗口使用真实测试 Key 创建根问题和分支。
-2. 人工修改 AI 草稿并确认写入独立测试 Vault。
-3. 编辑期间制造外部文件冲突并确认不会覆盖。
-4. 删除带后代的分支并验证隐藏恢复目录。
-5. 使用真实会话执行整理并检查所有来源。
-6. 保存不含 Key、用户完整正文或完整响应的脱敏证据。
+- 根问题、一级分支和二级分支经过“AI 草稿 → 人工修改 → 确认入库”；
+- 外部编辑冲突、生成失败原节点重试和迟到响应保护通过；
+- 带后代分支进入 `.learnbranch-trash`，关闭应用后复制恢复并重新扫描通过；
+- 真实会话整理输出的 3 个唯一来源目标全部存在；
+- 验收中发现并修复中文整理 UTF-8 截断 panic 和重试 `requestId` 自冲突。
+
+脱敏结果见 [M1 原生闭环验收记录](m1-native-acceptance-2026-08-18.md)。
+
+## M2 数据与 Obsidian 验收
+
+2026-08-18 已在 Windows 原生 Tauri 窗口和隔离 Obsidian 1.9.10 环境完成：
+
+- 同一会话连续导出生成独立 Canvas 快照，不覆盖旧文件，Session 指向最新路径；
+- 旧插件 fixture 经预览、显式确认和强制备份后导入当前平铺目录；
+- 源文件与备份逐路径 SHA-256 一致，重复导入显示已导入且不重复写入；
+- 导入后的节点、用户补充和旧总结均可加载，并可再次生成 Canvas；
+- 生成的 Canvas 在 Obsidian 中显示实际 Markdown file node 和有向关系，无解析错误；
+- 960×640 最小窗口中主界面和导入设置无整体横向溢出。
+
+脱敏结果见 [M2 数据与 Obsidian 验收记录](m2-data-obsidian-acceptance-2026-08-18.md)。
+
+## M3 Windows 分发验收
+
+2026-08-19 已从 Windows NSIS 安装产物完成：
+
+- 当前用户干净安装、已安装 exe 冷启动和静默卸载；
+- 0.1.0 → 0.1.1 静默升级，以及 0.1.1 上阻止 0.1.0 降级；
+- 升级、卸载和重装后配置、凭据配置状态与外部 Vault 保留；
+- 强制结束进程后，合成待审核草稿和全部隔离 Vault 文件指纹保持不变；
+- 构建、SHA-256 与 Authenticode 检查脚本可重复执行。
+
+本次只用临时自签名 QA 证书验证签名技术链，不等同于 Windows 信任的生产签名。脱敏结果见 [M3 Windows 分发验收记录](m3-windows-distribution-acceptance-2026-08-19.md)。
 
 ## 尚未实现
 
-- 标准 JSON Canvas 1.0 导出及 Obsidian 打开验收。
-- 旧插件会话目录到 Tauri 平铺目录的受支持导入工具。
-- 已签名 Windows/macOS 安装包、升级和卸载流程。
-- Linux 发布产物与原生交互验收。
-- 自动更新和失败回滚。
-- 面向 Tauri 的 5～8 人、两周内部 Alpha。
+- 选择并加入明确的开源许可证。
+- 从 `desktop-v*` 标签自动生成 GitHub Windows Pre-release，并对下载回来的产物完成复验。
+- 面向 Windows 11 x64 的 5～8 人、两周 Tauri Alpha。
+- 生产受信任签名、自动更新和失败回滚；这些是公开 Beta/稳定版候选项，不阻塞首轮 Alpha。
+- macOS、Linux 和 Windows ARM64 原生分发验收；这些平台不在首轮 Alpha 支持范围内。
 - 可选 Obsidian Bridge/URL Protocol。
 
 ## 数据兼容性
@@ -92,15 +122,15 @@
 - 旧插件：每会话目录下的 `session.md`、`nodes/`、`outputs/` 和 `canvases/`。
 - Tauri：所选目录平铺 `session-*.md`、`node-*.md`，并共享 `outputs/`。
 
-当前必须隔离使用。不要让两套应用同时写入同一会话，也不要手工改名冒充迁移。具体决策见 [ADR-0005](decisions/ADR-0005-tauri-primary.md)。
+当前提供从旧插件目录到 Tauri Vault 的受支持单向导入，但不提供直接复用或双向同步。不要让两套应用同时写入同一会话，也不要手工改名冒充迁移。具体决策见 [ADR-0005](decisions/ADR-0005-tauri-primary.md)。
 
 ## 下一步
 
-1. 按 [测试与人工验收](testing.md) 完成 M1 原生闭环。
-2. 修复人工验收中发现的阻塞性问题。
-3. 实现 Canvas 和旧数据只读导入/预览。
-4. 完成 Windows 安装签名和干净安装，再扩展其他平台。
-5. 基于发布产物启动 Tauri 内部 Alpha。
+1. 选择开源许可证，并将许可证文件与包元数据统一。
+2. 用 `desktop-v0.1.0` 标签验证 Windows GitHub Pre-release 工作流，发布 NSIS、构建 manifest 和 `SHA256SUMS.txt`。
+3. 从 GitHub 下载发布产物，核对 SHA-256，并重新执行安装、升级、卸载和数据保留回归。
+4. 启动仅限 Windows 11 x64 的 Tauri Alpha。
+5. 根据 Alpha 结果再决定生产签名、自动更新和其他平台的投入顺序。
 
 完整里程碑见 [Tauri 主线路线图](roadmap.md)。
 

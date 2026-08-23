@@ -2,13 +2,14 @@
 
 LearnBranch 是一个用 AI 分支问答构建学习知识树的桌面应用。当前主线位于 [learn-branch/](learn-branch/)，采用 Tauri 2、React 19 和 Rust，并把确认后的问答保存为 Obsidian 可直接阅读的 Markdown。
 
-当前版本仍是开发版，不提供已签名安装包。使用前需要本地 Node.js、Rust 工具链和 DeepSeek API Key。
+当前版本仍是开发版。项目现在以“公开源码 + GitHub Releases 提供 Windows Alpha 安装包”为近期发布目标；Windows 当前用户安装技术链已跑通，首轮安装包允许暂不使用生产证书签名，但必须明确标注未签名并同时提供 SHA-256 校验值。
 
 ## 当前状态
 
-- 已实现：会话和根问题、分支问题、祖先上下文、AI 回答草稿审核、节点编辑、分支恢复式删除、中央详情工作区、右侧图谱导航、Markdown/Vault 同步和会话整理。
-- 待人工验收：使用真实 DeepSeek Key 在原生窗口完成完整付费请求闭环。
-- 尚未完成：Canvas 导出、旧插件数据导入、安装包签名与更新、Tauri 用户 Alpha。
+- 已实现：会话和根问题、分支问题、祖先上下文、AI 回答草稿审核、节点编辑、分支恢复式删除、中央详情工作区、右侧图谱导航、Markdown/Vault 同步、会话整理、JSON Canvas 导出和旧插件单向导入。
+- 已验收：Windows 原生窗口真实 DeepSeek 闭环；Canvas 与旧数据导入；Windows NSIS 安装、升级、降级阻断、卸载、重装和强制终止恢复。
+- 当前发布范围：Windows 11 x64、当前用户 NSIS、GitHub Pre-release；生产签名、自动更新、macOS/Linux 和 Windows ARM64 后置。
+- 尚未完成：选择并加入开源许可证、创建首个 Windows GitHub Release、开展 Tauri Windows Alpha。
 - 根目录中的 Obsidian 插件代码已转为旧版维护轨道，只接受严重缺陷和数据安全修复。
 
 详细进度见 [当前开发状态](docs/project-status.md)，后续顺序见 [路线图](docs/roadmap.md)。
@@ -49,6 +50,7 @@ npm run tauri dev
 - [当前架构](docs/architecture.md)
 - [开发路线图](docs/roadmap.md)
 - [测试与人工验收](docs/testing.md)
+- [Windows Alpha 发布](docs/windows-alpha-release.md)
 - [架构决策](docs/decisions/README.md)
 - [历史文档归档](docs/archive/README.md)
 
@@ -71,8 +73,8 @@ npm run check:all
 
 不要把旧插件创建的会话目录直接作为 Tauri 数据目录。旧插件使用每会话独立的 `session.md`、`nodes/` 和 `outputs/`；当前 Tauri 在所选目录平铺 `session-*.md` 与节点 Markdown（默认 `node-*.md`，也支持可读文件名），并共享一个 `outputs/`。
 
-自动导入工具尚未实现。需要保留旧数据时，请让两套应用使用不同目录，且不要手工覆盖原文件。
+设置页现在提供受支持的单向导入：先只读扫描并预览，再备份到当前 Tauri Vault 后写入平铺格式。相同源重复导入会被识别并跳过；未知 Schema、重复 ID、损坏树或目标冲突会阻断写入。该工具不是双向同步，两套应用仍应使用不同目录，且不要手工覆盖原文件。
 
 ## 许可证
 
-当前代码许可证为 `UNLICENSED`，尚未面向公开发行。
+当前代码仍为 `UNLICENSED`。公开 GitHub 仓库不自动等于开源软件；首次对外宣称“开源”前必须选择并加入明确的开源许可证。

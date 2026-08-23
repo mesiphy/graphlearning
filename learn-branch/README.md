@@ -2,7 +2,7 @@
 
 LearnBranch 当前主线是 Tauri 2 + React 19 + Rust 桌面应用。它从根问题开始扩展分支问答树，让用户审核并修改 AI 初版回答，再把确认内容保存为 Obsidian 可直接阅读的 Markdown。
 
-当前版本为 `0.1.0` 开发版，需要从源码启动；尚无已签名安装包。
+当前版本为 `0.1.0` 开发版。Windows 当前用户 NSIS 安装技术链已跑通，近期目标是在 GitHub Releases 提供明确标注为未签名的 Windows 11 x64 Alpha；生产代码签名不再阻塞首轮用户验证。
 
 ## 当前能力
 
@@ -22,15 +22,17 @@ LearnBranch 当前主线是 Tauri 2 + React 19 + Rust 桌面应用。它从根�
 - 图谱缩放、平移、重排、折叠和详情聚焦模式；
 - Vault 实时监听、文件锁、版本检查；
 - 学习顺序、核心洞察和未解决问题整理输出；
+- 标准 JSON Canvas 1.0 确定性、版本化导出；
+- 旧插件会话只读扫描、预览、强制备份和单向导入；
 - Token 使用信息显示。
 
-仍需完成：
+M1 Windows 原生窗口真实 Key 闭环、M2 数据交付和 M3 Windows 分发技术链均已通过，证据见 [M1 原生闭环验收记录](../docs/m1-native-acceptance-2026-08-18.md)、[M2 数据与 Obsidian 验收记录](../docs/m2-data-obsidian-acceptance-2026-08-18.md) 和 [M3 Windows 分发验收记录](../docs/m3-windows-distribution-acceptance-2026-08-19.md)。仍需完成：
 
-- 使用真实测试 Key 的原生窗口完整验收；
-- JSON Canvas 导出；
-- 旧版 Obsidian 插件数据导入；
-- 已签名安装包、更新和跨平台原生验收；
-- Tauri 内部 Alpha。
+- 选择并加入开源许可证；
+- 生成首个 Windows GitHub Pre-release 并复验下载产物；
+- 开展仅限 Windows 11 x64 的 Tauri Alpha。
+
+生产签名、自动更新、macOS/Linux 和 Windows ARM64 分发根据 Alpha 结果后置。
 
 以 [当前开发状态](../docs/project-status.md) 为完成度事实来源。
 
@@ -53,6 +55,19 @@ npm run tauri dev
 
 必须通过 `npm run tauri dev` 打开桌面窗口。不要只运行 `npm run dev` 后在浏览器访问 Vite；浏览器没有 Tauri IPC，文件选择、Vault 和凭据库功能无法工作。
 
+### Windows 安装包
+
+默认生成无需管理员权限的当前用户 NSIS 安装包：
+
+```powershell
+npm run windows:bundle
+npm run windows:verify
+```
+
+产物位于 `src-tauri/target/release/bundle/nsis/`。项目允许把未签名构建作为 GitHub Windows Alpha Pre-release，但 Release 必须明确提示未知发布者/SmartScreen 风险，并同时提供 SHA-256。生产签名构建仍可设置 `WINDOWS_CERTIFICATE_THUMBPRINT`、时间戳环境变量并执行 `npm run windows:bundle -- -RequireSignature`，但它不是首轮 Alpha 的门槛。
+
+发布约定、标签和校验方式见 [Windows Alpha 发布](../docs/windows-alpha-release.md)。
+
 若 5173 端口被占用：
 
 ```powershell
@@ -72,9 +87,10 @@ npm run tauri dev
 3. 创建会话并输入根问题。
 4. AI 生成后，在中央详情区审核草稿。
 5. 修改 Markdown、按需设置笔记文件名并确认，回答才进入节点 Markdown。
-6. 选中节点创建分支、导出整支笔记，或从右侧图谱工具栏整理会话。
+6. 选中节点创建分支、导出整支笔记，或从右侧图谱工具栏整理会话和导出 Canvas。
+7. 如需迁移旧插件数据，在设置页选择旧目录，检查预览后执行“备份并导入”。
 
-不要直接选择旧插件的会话目录。两套磁盘布局当前不兼容，详见 [当前架构](../docs/architecture.md#5-与旧插件的兼容边界)。
+不要把旧插件会话目录直接设置为当前 Tauri Vault，也不要手工改名覆盖文件。两套磁盘布局通过设置页的单向导入衔接，详见 [当前架构](../docs/architecture.md#5-与旧插件的兼容边界)。
 
 ## 当前界面
 
@@ -102,7 +118,11 @@ npm run tauri dev
 ├─ outputs/
 │  ├─ summary-<sessionId>-<timestamp>.md
 │  ├─ branches/<分支笔记名>.md
+│  ├─ canvas/learning-map-<timestamp>[-N].canvas
+│  ├─ imported/<sessionId>/<旧输出文件>
 │  └─ _failed/
+├─ .learnbranch-imports/<sessionId>.json
+├─ .learnbranch-import-backups/<timestamp>-<id>/
 └─ .learnbranch-trash/
 ```
 
@@ -132,7 +152,7 @@ learn-branch/
       ├─ config/        普通配置和凭据库
       ├─ markdown/      Markdown/YAML
       ├─ models/        Rust 数据模型
-      ├─ services/      AI、草稿、整理
+      ├─ services/      AI、草稿、整理、Canvas、旧数据导入
       └─ vault/         Vault、锁、监听和冲突
 ```
 
@@ -154,10 +174,10 @@ npm run check
 - Rust rustfmt、Clippy 和测试；
 - `tauri build --no-bundle`。
 
-2026-08-17 验证快照：
+2026-08-18 验证快照：
 
-- 前端 11 个测试文件、43 项测试通过；
-- Rust 合计 105 项通过；
+- 前端 13 个测试文件、53 项测试通过；
+- Rust 合计 120 项通过；
 - 1 项依赖平台文件事件时序的 watcher 测试按设计忽略。
 
 分项命令：
@@ -194,4 +214,4 @@ npm run desktop:build
 
 ## 许可证
 
-当前代码许可证为 `UNLICENSED`，尚未面向公开发行。
+当前代码许可证为 `UNLICENSED`。仓库公开可读不等同于开源授权；首次对外宣称“开源”前必须选择并加入明确的开源许可证。
