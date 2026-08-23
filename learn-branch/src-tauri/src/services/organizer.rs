@@ -116,8 +116,11 @@ Output ONLY the JSON, no additional text."#,
         text.push_str(&format!("{}**Question**: {}\n", indent, node.question));
 
         // Truncate long answers
-        let answer_preview = if node.answer_markdown.len() > 500 {
-            format!("{}...", &node.answer_markdown[..500])
+        let answer_preview = if node.answer_markdown.chars().count() > 500 {
+            format!(
+                "{}...",
+                node.answer_markdown.chars().take(500).collect::<String>()
+            )
         } else {
             node.answer_markdown.clone()
         };
@@ -354,6 +357,19 @@ mod tests {
         assert!(prompt.contains("learningOrder"));
         assert!(prompt.contains("coreInsights"));
         assert!(prompt.contains("unresolvedQuestions"));
+    }
+
+    #[test]
+    fn test_build_organizer_prompt_truncates_unicode_on_char_boundary() {
+        let session = create_test_session();
+        let mut nodes = create_test_nodes();
+        nodes[0].answer_markdown = "中".repeat(600);
+
+        let prompt = SessionOrganizer::build_organizer_prompt(&session, &nodes)
+            .expect("Failed to build prompt with a long Unicode answer");
+
+        assert!(prompt.contains(&format!("{}...", "中".repeat(500))));
+        assert!(!prompt.contains(&"中".repeat(501)));
     }
 
     #[test]

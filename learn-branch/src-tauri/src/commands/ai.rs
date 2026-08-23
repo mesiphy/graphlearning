@@ -129,6 +129,36 @@ fn persist_if_current(
         .map_err(|error| error.to_string())
 }
 
+fn persist_request_replacement(
+    node: &LearningNode,
+    node_path: &Path,
+    previous_request_id: &Option<String>,
+    owner: &str,
+    lock_manager: &VaultLockManager,
+    expected_version: u64,
+) -> Result<u64, String> {
+    lock_manager
+        .acquire_lock(node_path, owner)
+        .map_err(|error| error.to_string())?;
+
+    let result = lock_manager
+        .check_version(node_path, expected_version)
+        .map_err(|error| error.to_string())
+        .and_then(|_| parse_node_file(node_path).map_err(|error| error.to_string()))
+        .and_then(|current| {
+            if &current.request_id != previous_request_id {
+                return Err("A newer generation request replaced this retry".to_string());
+            }
+            write_node_to_file(node, node_path).map_err(|error| error.to_string())
+        });
+
+    let _ = lock_manager.release_lock(node_path, owner);
+    result?;
+    lock_manager
+        .file_version(node_path)
+        .map_err(|error| error.to_string())
+}
+
 fn fail_node(
     node: &mut LearningNode,
     error: &str,
@@ -495,6 +525,12 @@ pub async fn retry_branch(
     };
     let _operation = operation_state.try_acquire(&node.session_id)?;
     let draft_dir = answer_draft_dir(&app)?;
+    let node_path = VaultManager::find_node_path_in(&vault_path, &node.id)
+        .map_err(|error| error.to_string())?;
+    let retry_version = lock_state
+        .manager
+        .file_version(&node_path)
+        .map_err(|error| error.to_string())?;
 
     let mut all_nodes = vault_state
         .manager
@@ -515,7 +551,16 @@ pub async fn retry_branch(
         content: node.prompt_question().to_string(),
     });
 
+    let previous_request_id = node.request_id.clone();
     node.request_id = Some(format!("req-{}", uuid::Uuid::new_v4()));
+    persist_request_replacement(
+        &node,
+        &node_path,
+        &previous_request_id,
+        &owner,
+        &lock_state.manager,
+        retry_version,
+    )?;
     generate_node(
         node,
         messages,
@@ -631,5 +676,72 @@ mod tests {
         let result = persist_if_current(&node, &node_path, "test", &lock_manager, Some(version));
         assert!(result.is_err());
         assert_eq!(std::fs::read_to_string(node_path).unwrap(), "external edit");
+    }
+
+    #[test]
+    fn retry_can_replace_the_previous_request_id() {
+        let directory = tempfile::tempdir().unwrap();
+        let node_path = directory.path().join("node-1.md");
+        let lock_manager = VaultLockManager::new();
+        let mut node = LearningNode::new(
+            "1".to_string(),
+            "session".to_string(),
+            None,
+            "question".to_string(),
+            "model".to_string(),
+        );
+        node.request_id = Some("request-1".to_string());
+        let version = persist_node(&node, &node_path, "test", &lock_manager).unwrap();
+
+        let previous_request_id = node.request_id.clone();
+        node.request_id = Some("request-2".to_string());
+        let replacement_version = persist_request_replacement(
+            &node,
+            &node_path,
+            &previous_request_id,
+            "test",
+            &lock_manager,
+            version,
+        )
+        .unwrap();
+
+        let persisted = parse_node_file(&node_path).unwrap();
+        assert_eq!(persisted.request_id.as_deref(), Some("request-2"));
+        assert!(persist_if_current(
+            &node,
+            &node_path,
+            "test",
+            &lock_manager,
+            Some(replacement_version)
+        )
+        .is_ok());
+    }
+
+    #[test]
+    fn rejects_final_write_after_newer_request_id() {
+        let directory = tempfile::tempdir().unwrap();
+        let node_path = directory.path().join("node-1.md");
+        let lock_manager = VaultLockManager::new();
+        let mut late_node = LearningNode::new(
+            "1".to_string(),
+            "session".to_string(),
+            None,
+            "question".to_string(),
+            "model".to_string(),
+        );
+        late_node.request_id = Some("request-1".to_string());
+
+        let mut current_node = late_node.clone();
+        current_node.request_id = Some("request-2".to_string());
+        let version = persist_node(&current_node, &node_path, "test", &lock_manager).unwrap();
+        late_node.answer_markdown = "late response".to_string();
+
+        let result =
+            persist_if_current(&late_node, &node_path, "test", &lock_manager, Some(version));
+        assert!(result.is_err());
+        assert_eq!(
+            parse_node_file(&node_path).unwrap().request_id.as_deref(),
+            Some("request-2")
+        );
     }
 }
