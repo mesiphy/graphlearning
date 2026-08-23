@@ -4,22 +4,38 @@ on:
   push:
     tags:
       - "desktop-v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing desktop-v* tag to build and publish
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: windows-desktop-release-${{ github.ref }}
+  group: windows-desktop-release-${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
   release:
     runs-on: windows-latest
     timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - name: Normalize checkout line endings
+        shell: pwsh
+        run: |
+          git config core.autocrlf false
+          git checkout-index --force --all
 
       - name: Set up Node.js 24
         uses: actions/setup-node@v6
@@ -44,7 +60,7 @@ jobs:
 
       - name: Verify desktop release tag
         shell: pwsh
-        run: node scripts/verify-desktop-release-tag.mjs "$env:GITHUB_REF_NAME"
+        run: node scripts/verify-desktop-release-tag.mjs "$env:RELEASE_TAG"
 
       - name: Run repository quality gates
         run: npm run check:all
@@ -58,7 +74,7 @@ jobs:
         id: stage
         shell: pwsh
         run: |
-          $version = $env:GITHUB_REF_NAME.Substring('desktop-v'.Length)
+          $version = $env:RELEASE_TAG.Substring('desktop-v'.Length)
           $bundleDirectory = 'learn-branch/src-tauri/target/release/bundle/nsis'
           $installers = @(Get-ChildItem -LiteralPath $bundleDirectory -Filter "*_${version}_*-setup.exe" -File)
           if ($installers.Count -ne 1) {
@@ -104,7 +120,7 @@ jobs:
           Scope: Windows 11 x64, current-user NSIS installer. macOS, Linux, Windows ARM64, automatic updates, and production code signing are not part of this Alpha.
           '@ | Set-Content -LiteralPath $notesPath -Encoding UTF8
 
-          gh release create $env:GITHUB_REF_NAME `
+          gh release create $env:RELEASE_TAG `
             $env:INSTALLER_PATH `
             $env:MANIFEST_PATH `
             $env:CHECKSUMS_PATH `
