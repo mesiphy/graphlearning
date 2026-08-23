@@ -1,9 +1,9 @@
-name: Release
+name: Obsidian Plugin Release
 
 on:
   push:
     tags:
-      - "*"
+      - "plugin-v*"
 
 permissions:
   contents: write
@@ -44,4 +44,4 @@ jobs:
           --verify-tag
           --prerelease
           --generate-notes
-          --title "LearnBranch $GITHUB_REF_NAME (internal Alpha)"
+          --title "LearnBranch Obsidian Plugin $GITHUB_REF_NAME"

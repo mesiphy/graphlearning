@@ -1,0 +1,114 @@
+name: Windows Desktop Release
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            learn-branch/package-lock.json
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install repository dependencies
+        run: npm ci
+
+      - name: Install desktop dependencies
+        working-directory: learn-branch
+        run: npm ci
+
+      - name: Verify desktop release tag
+        shell: pwsh
+        run: node scripts/verify-desktop-release-tag.mjs "$env:GITHUB_REF_NAME"
+
+      - name: Run repository quality gates
+        run: npm run check:all
+
+      - name: Build unsigned Windows NSIS bundle
+        shell: pwsh
+        run: |
+          npm --prefix learn-branch run windows:bundle -- -RequireUnsigned
+
+      - name: Stage release assets
+        id: stage
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring('desktop-v'.Length)
+          $bundleDirectory = 'learn-branch/src-tauri/target/release/bundle/nsis'
+          $installers = @(Get-ChildItem -LiteralPath $bundleDirectory -Filter "*_${version}_*-setup.exe" -File)
+          if ($installers.Count -ne 1) {
+            throw "Expected exactly one NSIS installer for $version; found $($installers.Count)."
+          }
+
+          $manifest = ".codex_review/m3-windows/artifact-manifest-$version.json"
+          if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
+            throw "Artifact manifest was not generated: $manifest"
+          }
+
+          $releaseDirectory = Join-Path $env:RUNNER_TEMP 'learnbranch-windows-release'
+          New-Item -ItemType Directory -Path $releaseDirectory -Force | Out-Null
+          $installerPath = Join-Path $releaseDirectory $installers[0].Name
+          Copy-Item -LiteralPath $installers[0].FullName -Destination $installerPath
+          $manifestPath = Join-Path $releaseDirectory (Split-Path -Leaf $manifest)
+          Copy-Item -LiteralPath $manifest -Destination $manifestPath
+
+          $checksumPath = Join-Path $releaseDirectory 'SHA256SUMS.txt'
+          $hash = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath $checksumPath -Value "$hash  $($installers[0].Name)" -Encoding UTF8
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "installer=$installerPath" >> $env:GITHUB_OUTPUT
+          "manifest=$manifestPath" >> $env:GITHUB_OUTPUT
+          "checksums=$checksumPath" >> $env:GITHUB_OUTPUT
+
+      - name: Publish unsigned Windows prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.stage.outputs.version }}
+          INSTALLER_PATH: ${{ steps.stage.outputs.installer }}
+          MANIFEST_PATH: ${{ steps.stage.outputs.manifest }}
+          CHECKSUMS_PATH: ${{ steps.stage.outputs.checksums }}
+        shell: pwsh
+        run: |
+          $notesPath = Join-Path $env:RUNNER_TEMP 'windows-alpha-notes.md'
+          @'
+          This is an unsigned Windows x64 Alpha build published from the tagged source commit.
+
+          Windows Defender SmartScreen may show an unknown-publisher warning. Verify the SHA-256 value in `SHA256SUMS.txt` before running the installer. Do not install this prerelease if you are not comfortable accepting that warning.
+
+          Scope: Windows 11 x64, current-user NSIS installer. macOS, Linux, Windows ARM64, automatic updates, and production code signing are not part of this Alpha.
+          '@ | Set-Content -LiteralPath $notesPath -Encoding UTF8
+
+          gh release create $env:GITHUB_REF_NAME `
+            $env:INSTALLER_PATH `
+            $env:MANIFEST_PATH `
+            $env:CHECKSUMS_PATH `
+            --verify-tag `
+            --prerelease `
+            --title "LearnBranch Windows $env:RELEASE_VERSION (unsigned Alpha)" `
+            --notes-file $notesPath
