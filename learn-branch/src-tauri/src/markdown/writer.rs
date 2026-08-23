@@ -6,10 +6,7 @@ use std::path::Path;
 /// Write a LearningNode to a Markdown file with YAML frontmatter
 #[allow(dead_code)] // Will be used in P1-04 and later
 pub fn write_node_to_file<P: AsRef<Path>>(node: &LearningNode, path: P) -> io::Result<()> {
-    let yaml =
-        serde_yaml::to_string(node).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-
-    let content = format!("---\n{}---\n\n{}", yaml, node.answer_markdown);
+    let content = render_node_markdown(node)?;
 
     // Ensure parent directory exists
     if let Some(parent) = path.as_ref().parent() {
@@ -19,6 +16,14 @@ pub fn write_node_to_file<P: AsRef<Path>>(node: &LearningNode, path: P) -> io::R
     fs::write(path, content)
 }
 
+/// Render a LearningNode without writing it. Importers use this to combine
+/// `create_new` semantics with the canonical Markdown representation.
+pub fn render_node_markdown(node: &LearningNode) -> io::Result<String> {
+    let yaml =
+        serde_yaml::to_string(node).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    Ok(format!("---\n{}---\n\n{}", yaml, node.answer_markdown))
+}
+
 /// Write a LearningSession to a Markdown file with YAML frontmatter
 #[allow(dead_code)] // Will be used in P1-04 and later
 pub fn write_session_to_file<P: AsRef<Path>>(
@@ -26,10 +31,7 @@ pub fn write_session_to_file<P: AsRef<Path>>(
     path: P,
     body: &str,
 ) -> io::Result<()> {
-    let yaml = serde_yaml::to_string(session)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-
-    let content = format!("---\n{}---\n\n{}", yaml, body);
+    let content = render_session_markdown(session, body)?;
 
     // Ensure parent directory exists
     if let Some(parent) = path.as_ref().parent() {
@@ -37,6 +39,13 @@ pub fn write_session_to_file<P: AsRef<Path>>(
     }
 
     fs::write(path, content)
+}
+
+/// Render a LearningSession without writing it.
+pub fn render_session_markdown(session: &LearningSession, body: &str) -> io::Result<String> {
+    let yaml = serde_yaml::to_string(session)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    Ok(format!("---\n{}---\n\n{}", yaml, body))
 }
 
 #[cfg(test)]

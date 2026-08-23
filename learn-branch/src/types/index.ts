@@ -105,6 +105,54 @@ export const ExportBranchResponseSchema = z.object({
 });
 export type ExportBranchResponse = z.infer<typeof ExportBranchResponseSchema>;
 
+export const CanvasExportResponseSchema = z.object({
+  canvasPath: z.string(),
+  learningNodeCount: z.number().int().nonnegative(),
+  canvasNodeCount: z.number().int().nonnegative(),
+  edgeCount: z.number().int().nonnegative(),
+  includesSummary: z.boolean(),
+  session: LearningSessionSchema,
+});
+export type CanvasExportResponse = z.infer<typeof CanvasExportResponseSchema>;
+
+export const LegacyImportIssueSchema = z.object({
+  severity: z.enum(['error', 'warning']),
+  code: z.string(),
+  message: z.string(),
+  relativePath: z.string().optional(),
+});
+export type LegacyImportIssue = z.infer<typeof LegacyImportIssueSchema>;
+
+export const LegacySessionPreviewSchema = z.object({
+  sessionId: z.string(),
+  title: z.string(),
+  sourceFolder: z.string(),
+  nodeCount: z.number().int().nonnegative(),
+  outputCount: z.number().int().nonnegative(),
+  status: z.enum(['ready', 'alreadyImported']),
+});
+export type LegacySessionPreview = z.infer<typeof LegacySessionPreviewSchema>;
+
+export const LegacyImportPreviewSchema = z.object({
+  sourceRoot: z.string(),
+  fingerprint: z.string(),
+  sessions: z.array(LegacySessionPreviewSchema),
+  totalNodes: z.number().int().nonnegative(),
+  readySessionCount: z.number().int().nonnegative(),
+  alreadyImportedCount: z.number().int().nonnegative(),
+  canImport: z.boolean(),
+  issues: z.array(LegacyImportIssueSchema),
+});
+export type LegacyImportPreview = z.infer<typeof LegacyImportPreviewSchema>;
+
+export const LegacyImportResponseSchema = z.object({
+  importedSessionIds: z.array(z.string()),
+  skippedSessionIds: z.array(z.string()),
+  importedNodeCount: z.number().int().nonnegative(),
+  backupPath: z.string().optional(),
+});
+export type LegacyImportResponse = z.infer<typeof LegacyImportResponseSchema>;
+
 // ============================================================================
 // Helper Functions
 // ============================================================================

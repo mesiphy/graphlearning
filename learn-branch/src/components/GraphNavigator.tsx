@@ -11,6 +11,8 @@ interface GraphNavigatorProps {
   onNodeSelect: (nodeId: string | null) => void;
   onCollapse: () => void;
   onOrganize?: () => void;
+  onExportCanvas?: () => void;
+  exportingCanvas?: boolean;
 }
 
 /** Compact relationship map used only for navigation between learning nodes. */
@@ -20,6 +22,8 @@ const GraphNavigator = memo(function GraphNavigator({
   onNodeSelect,
   onCollapse,
   onOrganize,
+  onExportCanvas,
+  exportingCanvas = false,
 }: GraphNavigatorProps) {
   const graphRef = useRef<GraphCanvasHandle>(null);
   const [legendOpen, setLegendOpen] = useState(false);
@@ -69,6 +73,8 @@ const GraphNavigator = memo(function GraphNavigator({
         onFitView={() => graphRef.current?.fitView()}
         onResetLayout={() => graphRef.current?.resetLayout()}
         onOrganize={onOrganize}
+        onExportCanvas={onExportCanvas}
+        exportingCanvas={exportingCanvas}
         onToggleLegend={() => setLegendOpen((value) => !value)}
         legendOpen={legendOpen}
       />

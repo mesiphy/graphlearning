@@ -3,6 +3,7 @@
 
 pub mod ai;
 pub mod config;
+pub mod data;
 pub mod node;
 pub mod operation;
 pub mod organizer;

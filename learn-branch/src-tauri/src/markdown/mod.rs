@@ -8,4 +8,6 @@ pub use parser::{
 };
 
 #[allow(unused_imports)] // Will be used in P1-04 and later
-pub use writer::{write_node_to_file, write_session_to_file};
+pub use writer::{
+    render_node_markdown, render_session_markdown, write_node_to_file, write_session_to_file,
+};

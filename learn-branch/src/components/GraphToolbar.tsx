@@ -4,6 +4,8 @@ interface GraphToolbarProps {
   onFitView: () => void;
   onResetLayout: () => void;
   onOrganize?: () => void;
+  onExportCanvas?: () => void;
+  exportingCanvas?: boolean;
   onToggleLegend?: () => void;
   legendOpen?: boolean;
   compact?: boolean;
@@ -16,6 +18,8 @@ export default function GraphToolbar({
   onFitView,
   onResetLayout,
   onOrganize,
+  onExportCanvas,
+  exportingCanvas = false,
   onToggleLegend,
   legendOpen = false,
   compact = false,
@@ -49,6 +53,17 @@ export default function GraphToolbar({
             <AppIcon name="branch" />
           </button>
         )}
+        {onExportCanvas ? (
+          <button
+            className="toolbar-button"
+            onClick={onExportCanvas}
+            title={exportingCanvas ? '正在导出 Canvas' : '导出 Obsidian Canvas'}
+            aria-label={exportingCanvas ? '正在导出 Canvas' : '导出 Obsidian Canvas'}
+            disabled={exportingCanvas}
+          >
+            <AppIcon name="file-export" />
+          </button>
+        ) : null}
         {onToggleLegend && (
           <button
             className={`toolbar-button${legendOpen ? ' active' : ''}`}

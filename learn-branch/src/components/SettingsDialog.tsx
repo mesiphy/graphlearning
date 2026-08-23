@@ -9,21 +9,30 @@ import {
 } from '../services/config';
 import type { AppTheme } from '../services/config';
 import { useTheme } from '../theme/ThemeProvider';
+import LegacyImportPanel from './LegacyImportPanel';
 
 interface SettingsDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onVaultChanged?: (path: string) => void;
+  onImported?: () => void | Promise<void>;
 }
 
-export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: SettingsDialogProps) {
+export default function SettingsDialog({
+  isOpen,
+  onClose,
+  onVaultChanged,
+  onImported,
+}: SettingsDialogProps) {
   const { theme, setTheme } = useTheme();
   const [vaultPath, setVaultPathValue] = useState('');
   const [apiKey, setApiKeyValue] = useState('');
   const [apiKeyConfigured, setApiKeyConfigured] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const dialogBusy = busy || importBusy;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -107,9 +116,9 @@ export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: Sett
   if (!isOpen) return null;
 
   return (
-    <div className="dialog-overlay" onClick={onClose} role="presentation">
+    <div className="dialog-overlay" onClick={dialogBusy ? undefined : onClose} role="presentation">
       <div
-        className="dialog-content"
+        className="dialog-content settings-dialog"
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -117,7 +126,12 @@ export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: Sett
       >
         <div className="dialog-header">
           <h2 id="settings-title">Settings</h2>
-          <button className="close-button" onClick={onClose} aria-label="Close">
+          <button
+            className="close-button"
+            onClick={onClose}
+            aria-label="Close"
+            disabled={dialogBusy}
+          >
             ×
           </button>
         </div>
@@ -133,7 +147,7 @@ export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: Sett
                   value="watercolor"
                   checked={theme === 'watercolor'}
                   onChange={() => chooseTheme('watercolor')}
-                  disabled={busy}
+                  disabled={dialogBusy}
                 />
                 <span className="theme-preview watercolor-preview" aria-hidden="true">
                   <span />
@@ -153,7 +167,7 @@ export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: Sett
                   value="dark"
                   checked={theme === 'dark'}
                   onChange={() => chooseTheme('dark')}
-                  disabled={busy}
+                  disabled={dialogBusy}
                 />
                 <span className="theme-preview dark-preview" aria-hidden="true">
                   <span />
@@ -172,7 +186,7 @@ export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: Sett
             <label htmlFor="vault-path">Vault folder</label>
             <div className="settings-row">
               <input id="vault-path" value={vaultPath} readOnly />
-              <button type="button" onClick={chooseVault} disabled={busy}>
+              <button type="button" onClick={chooseVault} disabled={dialogBusy}>
                 Browse…
               </button>
             </div>
@@ -187,7 +201,7 @@ export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: Sett
               onChange={(event) => setApiKeyValue(event.target.value)}
               placeholder={apiKeyConfigured ? 'Configured — enter a new key to replace it' : 'sk-…'}
               autoComplete="off"
-              disabled={busy}
+              disabled={dialogBusy}
             />
             <p className="form-hint">
               Status: {apiKeyConfigured ? 'configured' : 'not configured'}. The key is never
@@ -196,22 +210,28 @@ export default function SettingsDialog({ isOpen, onClose, onVaultChanged }: Sett
           </div>
 
           <div className="settings-actions">
-            <button type="button" onClick={saveKey} disabled={busy || !apiKey.trim()}>
+            <button type="button" onClick={saveKey} disabled={dialogBusy || !apiKey.trim()}>
               Save key
             </button>
-            <button type="button" onClick={testConnection} disabled={busy || !apiKeyConfigured}>
+            <button
+              type="button"
+              onClick={testConnection}
+              disabled={dialogBusy || !apiKeyConfigured}
+            >
               Test connection
             </button>
-            <button type="button" onClick={removeKey} disabled={busy || !apiKeyConfigured}>
+            <button type="button" onClick={removeKey} disabled={dialogBusy || !apiKeyConfigured}>
               Remove key
             </button>
           </div>
+
+          <LegacyImportPanel disabled={busy} onImported={onImported} onBusyChange={setImportBusy} />
 
           {message && <div className="success-message">{message}</div>}
           {error && <div className="error-message">{error}</div>}
         </div>
         <div className="dialog-footer">
-          <button type="button" onClick={onClose} disabled={busy}>
+          <button type="button" onClick={onClose} disabled={dialogBusy}>
             Done
           </button>
         </div>

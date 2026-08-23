@@ -6,6 +6,7 @@ import SettingsDialog from '../components/SettingsDialog';
 import TopBar from '../components/TopBar';
 import { useVaultSync } from '../hooks/useVaultSync';
 import { getConfig } from '../services/config';
+import { useSessionStore } from '../stores/sessionStore';
 
 export default function SessionsPage() {
   const navigate = useNavigate();
@@ -13,6 +14,7 @@ export default function SessionsPage() {
   const [loading, setLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const syncError = useVaultSync(vaultPath);
+  const loadSessions = useSessionStore((state) => state.loadSessions);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,6 +56,7 @@ export default function SessionsPage() {
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onVaultChanged={setVaultPath}
+        onImported={loadSessions}
       />
     </div>
   );

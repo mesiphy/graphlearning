@@ -11,6 +11,7 @@ import TopBar from '../components/TopBar';
 import { useVaultSync } from '../hooks/useVaultSync';
 import MainLayout from '../layouts/MainLayout';
 import { getConfig } from '../services/config';
+import { exportSessionCanvas } from '../services/data';
 import { useNodeStore } from '../stores/nodeStore';
 import { useSessionStore } from '../stores/sessionStore';
 import { validateSession, type LearningSession } from '../types';
@@ -25,6 +26,9 @@ export default function SessionDetailPage() {
   const [organizerOpen, setOrganizerOpen] = useState(false);
   const [graphCollapsed, setGraphCollapsed] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [canvasExporting, setCanvasExporting] = useState(false);
+  const [workspaceMessage, setWorkspaceMessage] = useState<string | null>(null);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const syncError = useVaultSync(vaultPath, id);
 
   const selectSession = useSessionStore((state) => state.selectSession);
@@ -34,6 +38,26 @@ export default function SessionDetailPage() {
   const loadNodes = useNodeStore((state) => state.loadNodes);
   const selectNode = useNodeStore((state) => state.selectNode);
   const selectedNodeId = useNodeStore((state) => state.selectedNodeId);
+  const loadSessions = useSessionStore((state) => state.loadSessions);
+
+  const exportCanvas = async () => {
+    if (!session || canvasExporting) return;
+    setCanvasExporting(true);
+    setWorkspaceMessage(null);
+    setWorkspaceError(null);
+    try {
+      const response = await exportSessionCanvas(session.id);
+      setSession(response.session);
+      updateSession(session.id, response.session);
+      setWorkspaceMessage(
+        `Canvas 已导出：${response.canvasPath}（${response.canvasNodeCount} 个节点，${response.edgeCount} 条边）`
+      );
+    } catch (cause) {
+      setWorkspaceError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setCanvasExporting(false);
+    }
+  };
 
   useEffect(() => {
     if (!id) {
@@ -90,6 +114,8 @@ export default function SessionDetailPage() {
         onNodeSelect={selectNode}
         onCollapse={() => setGraphCollapsed(true)}
         onOrganize={session ? () => setOrganizerOpen(true) : undefined}
+        onExportCanvas={session ? exportCanvas : undefined}
+        exportingCanvas={canvasExporting}
       />
     )
   ) : (
@@ -111,6 +137,8 @@ export default function SessionDetailPage() {
         rightSidebar={focusMode ? undefined : graphNavigation}
       >
         {syncError && <div className="sync-error-banner">Obsidian 同步失败：{syncError}</div>}
+        {workspaceError ? <div className="sync-error-banner">{workspaceError}</div> : null}
+        {workspaceMessage ? <div className="sync-success-banner">{workspaceMessage}</div> : null}
         <NodeDetailPanel isFocusMode={focusMode} onFocusModeChange={setFocusMode} />
       </MainLayout>
 
@@ -118,6 +146,7 @@ export default function SessionDetailPage() {
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onVaultChanged={setVaultPath}
+        onImported={loadSessions}
       />
       {organizerOpen && session && (
         <OrganizeSessionDialog

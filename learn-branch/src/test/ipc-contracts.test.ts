@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { createBranch, createLearningSession, retryBranch } from '../services/ai';
 import { getConfig, setTheme } from '../services/config';
+import { exportSessionCanvas, importLegacySessions, scanLegacyImport } from '../services/data';
 import {
   deleteNodeSubtree,
   exportBranchNote,
@@ -174,6 +175,57 @@ describe('Tauri IPC contracts', () => {
     expect(invokeMock).toHaveBeenCalledWith('delete_node_subtree', {
       nodeId: 'node-2',
       owner: 'learnbranch-frontend',
+    });
+  });
+
+  it('exports a versioned JSON Canvas through the session command', async () => {
+    invokeMock.mockResolvedValue({
+      canvasPath: 'outputs/canvas/learning-map-20260818-123045.canvas',
+      learningNodeCount: 2,
+      canvasNodeCount: 2,
+      edgeCount: 1,
+      includesSummary: false,
+      session: {
+        ...session,
+        latestCanvasPath: 'outputs/canvas/learning-map-20260818-123045.canvas',
+      },
+    });
+
+    const result = await exportSessionCanvas(session.id);
+    expect(result.edgeCount).toBe(1);
+    expect(invokeMock).toHaveBeenCalledWith('export_session_canvas', {
+      sessionId: session.id,
+      owner: 'learnbranch-frontend',
+    });
+  });
+
+  it('previews and imports legacy data with the preview fingerprint', async () => {
+    invokeMock.mockResolvedValueOnce({
+      sourceRoot: 'C:/legacy/AI Learning/Sessions',
+      fingerprint: 'fnv1a64-test',
+      sessions: [],
+      totalNodes: 0,
+      readySessionCount: 0,
+      alreadyImportedCount: 0,
+      canImport: false,
+      issues: [],
+    });
+    const preview = await scanLegacyImport('C:/legacy');
+    expect(preview.fingerprint).toBe('fnv1a64-test');
+    expect(invokeMock).toHaveBeenLastCalledWith('scan_legacy_import', {
+      sourcePath: 'C:/legacy',
+    });
+
+    invokeMock.mockResolvedValueOnce({
+      importedSessionIds: ['session-legacy'],
+      skippedSessionIds: [],
+      importedNodeCount: 3,
+      backupPath: '.learnbranch-import-backups/backup',
+    });
+    await importLegacySessions('C:/legacy', preview.fingerprint);
+    expect(invokeMock).toHaveBeenLastCalledWith('import_legacy_sessions', {
+      sourcePath: 'C:/legacy',
+      expectedFingerprint: 'fnv1a64-test',
     });
   });
 });
