@@ -1,0 +1,29 @@
+{
+  "bundle": {
+    "targets": ["nsis"],
+    "publisher": "LearnBranch Project",
+    "category": "Education",
+    "copyright": "Copyright © 2026 LearnBranch contributors",
+    "shortDescription": "Branching AI learning workspace with local Markdown storage.",
+    "longDescription": "LearnBranch is a local-first desktop workspace for branching AI-assisted learning. Confirmed answers remain readable as Markdown, with versioned summaries and JSON Canvas exports for Obsidian.",
+    "windows": {
+      "allowDowngrades": false,
+      "digestAlgorithm": "sha256",
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese", "English"],
+        "displayLanguageSelector": false,
+        "startMenuFolder": "LearnBranch",
+        "installerHooks": "./windows/nsis-hooks.nsh"
+      },
+      "wix": {
+        "language": "en-US",
+        "upgradeCode": "b6e13c56-07a3-5f4d-9759-36778afd297d"
+      }
+    }
+  }
+}

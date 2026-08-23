@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "desktop:build": "tauri build --no-bundle",
+    "windows:bundle": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1",
+    "windows:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-windows-bundle.ps1",
     "lint": "cross-env ESLINT_USE_FLAT_CONFIG=false eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "cross-env ESLINT_USE_FLAT_CONFIG=false eslint src --ext ts,tsx --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
