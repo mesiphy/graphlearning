@@ -42,7 +42,7 @@ export default function ColorLegend({ compact = false }: ColorLegendProps) {
         </div>
       </div>
 
-      <p className="legend-note">问题类型在悬停节点时显示。</p>
+      <p className="legend-note">箭头由父节点指向子节点；问题类型在悬停节点时显示。</p>
     </div>
   );
 }

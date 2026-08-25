@@ -54,6 +54,28 @@ describe('detail-first workspace layout', () => {
     expect(emphasis.activeEdgeIds.has(getGraphEdgeId('child', 'leaf'))).toBe(true);
   });
 
+  it('builds only visible parent-to-child edges', () => {
+    const nodes = [
+      { id: 'root', parentId: null, question: '根问题' },
+      { id: 'child', parentId: 'root', question: '分支问题' },
+      { id: 'leaf', parentId: 'child', question: '叶子问题' },
+    ] as LearningNode[];
+
+    const edges = buildGraphElements(nodes).filter(
+      (element) => typeof element.data.source === 'string'
+    );
+    expect(edges.map(({ data }) => ({ source: data.source, target: data.target }))).toEqual([
+      { source: 'root', target: 'child' },
+      { source: 'child', target: 'leaf' },
+    ]);
+    expect(edges.some(({ data }) => data.target === 'root')).toBe(false);
+
+    const elementsWithHiddenParent = buildGraphElements([nodes[0], nodes[2]]);
+    expect(
+      elementsWithHiddenParent.some((element) => typeof element.data.source === 'string')
+    ).toBe(false);
+  });
+
   it('keeps positions finite and unique for a 50-node session', () => {
     const nodes = Array.from({ length: 50 }, (_, index) => ({
       id: `node-${index}`,
@@ -114,7 +136,8 @@ describe('detail-first workspace layout', () => {
 
     await user.click(screen.getByRole('button', { name: '查看图例' }));
     expect(screen.getByText('节点状态')).not.toBeNull();
+    expect(screen.getByText('箭头由父节点指向子节点；问题类型在悬停节点时显示。')).not.toBeNull();
     expect(screen.getByRole('button', { name: '隐藏图例' })).not.toBeNull();
-    expect(screen.queryByText('自上而下')).toBeNull();
+    expect(screen.queryByText(/自上而下/)).toBeNull();
   });
 });

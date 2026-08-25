@@ -46,10 +46,12 @@ function runLayout(cy: Core, nodes: LearningNode[], compact: boolean) {
   fitGraph(cy, compact);
 }
 
-function applyGraphTheme(cy: Core, theme: AppTheme, compact: boolean) {
+export function applyGraphTheme(cy: Core, theme: AppTheme, compact: boolean) {
   const graphStyle = getGraphThemeStyle(theme);
   const sizes = getGraphNodeSizes(compact);
-  const labelFontSize = compact ? 12 : 13;
+  const labelFontSize = compact ? 15 : 13;
+  const arrowScale = compact ? 0.6 : 0.75;
+  const arrowNodeDistance = compact ? 2 : 2.5;
 
   cy.style()
     .selector('node')
@@ -72,10 +74,10 @@ function applyGraphTheme(cy: Core, theme: AppTheme, compact: boolean) {
       'text-margin-x': 8,
       'text-wrap': 'wrap',
       'text-overflow-wrap': 'anywhere',
-      'text-max-width': compact ? '112px' : '150px',
+      'text-max-width': compact ? '124px' : '150px',
       'text-background-color': graphStyle.labelBackground,
       'text-background-opacity': 0.96,
-      'text-background-padding': '4px',
+      'text-background-padding': compact ? '5px' : '4px',
       'text-background-shape': 'roundrectangle',
       'text-border-color': graphStyle.edge,
       'text-border-opacity': 0.3,
@@ -179,7 +181,11 @@ function applyGraphTheme(cy: Core, theme: AppTheme, compact: boolean) {
       'line-color': graphStyle.edge,
       'line-opacity': graphStyle.edgeOpacity,
       'curve-style': 'straight',
-      'target-arrow-shape': 'none',
+      'target-arrow-shape': 'triangle',
+      'target-arrow-fill': 'filled',
+      'target-arrow-color': graphStyle.edge,
+      'arrow-scale': arrowScale,
+      'target-distance-from-node': arrowNodeDistance,
       'source-arrow-shape': 'none',
       opacity: 1,
       'overlay-opacity': 0,
@@ -193,6 +199,7 @@ function applyGraphTheme(cy: Core, theme: AppTheme, compact: boolean) {
     .style({
       width: graphStyle.neighborEdgeWidth,
       'line-color': graphStyle.neighborEdge,
+      'target-arrow-color': graphStyle.neighborEdge,
       'line-opacity': graphStyle.neighborEdgeOpacity,
       opacity: 1,
     })
@@ -200,6 +207,7 @@ function applyGraphTheme(cy: Core, theme: AppTheme, compact: boolean) {
     .style({
       width: graphStyle.activeEdgeWidth,
       'line-color': graphStyle.activeEdge,
+      'target-arrow-color': graphStyle.activeEdge,
       'line-opacity': graphStyle.activeEdgeOpacity,
       opacity: 1,
     })
@@ -465,7 +473,7 @@ const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
         ref={shellRef}
         className={`graph-canvas-shell${compact ? ' compact' : ''}`}
         role="application"
-        aria-label="知识脉络图谱，可缩放和平移"
+        aria-label="知识脉络图谱，箭头由父节点指向子节点，可缩放和平移"
         tabIndex={0}
         onKeyDown={handleKeyDown}
       >

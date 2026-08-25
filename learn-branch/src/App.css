@@ -1311,7 +1311,7 @@ button {
   z-index: 8;
   display: flex;
   width: max-content;
-  max-width: min(216px, calc(100% - 16px));
+  max-width: min(240px, calc(100% - 16px));
   flex-direction: column;
   gap: 3px;
   padding: 8px 10px;
@@ -1325,14 +1325,14 @@ button {
 }
 
 .graph-tooltip strong {
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   font-weight: 500;
   line-height: 1.45;
 }
 
 .graph-tooltip span {
   color: var(--text-tertiary);
-  font-size: 0.67rem;
+  font-size: 0.82rem;
   line-height: 1.35;
 }
 
@@ -1362,7 +1362,7 @@ button {
 }
 
 .legend-section h3 {
-  font-size: 0.76rem;
+  font-size: 0.9rem;
   font-weight: 500;
   margin: 0 0 var(--spacing-sm) 0;
   color: var(--text-primary);
@@ -1437,16 +1437,16 @@ button {
 }
 
 .legend-label {
-  font-size: 0.7rem;
+  font-size: 0.84rem;
   color: var(--text-secondary);
-  line-height: 1;
+  line-height: 1.25;
 }
 
 .legend-note {
   padding-top: 9px;
   border-top: 1px solid color-mix(in srgb, var(--graph-edge) 24%, transparent);
   color: var(--text-tertiary);
-  font-size: 0.66rem;
+  font-size: 0.8rem;
   line-height: 1.45;
 }
 
@@ -2273,6 +2273,7 @@ button {
   padding: 16px 14px 12px;
   overflow: hidden;
   background: transparent;
+  font-family: var(--font-sans);
 }
 
 .graph-navigator-header {
@@ -2292,15 +2293,17 @@ button {
 
 .graph-navigator-title .workspace-label {
   color: var(--graph-node-current);
-  font-family: var(--font-editorial);
-  font-size: 1rem;
+  font-family: var(--font-sans);
+  font-size: 1.2rem;
   font-weight: 600;
+  line-height: 1.25;
   letter-spacing: 0.08em;
 }
 
 .graph-navigator-title span {
   color: var(--text-tertiary);
-  font-size: 0.68rem;
+  font-size: 0.86rem;
+  line-height: 1.3;
   letter-spacing: 0.02em;
 }
 
@@ -2368,7 +2371,7 @@ button {
 .graph-navigator-footer span {
   flex: 0 0 auto;
   color: var(--graph-node-current);
-  font-size: 0.66rem;
+  font-size: 0.82rem;
   letter-spacing: 0.08em;
 }
 
@@ -2376,9 +2379,9 @@ button {
   min-width: 0;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 0.75rem;
+  font-size: 0.94rem;
   font-weight: 400;
-  line-height: 1.4;
+  line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2851,11 +2854,6 @@ button {
   box-shadow: none;
 }
 
-:root[data-theme='watercolor'] .graph-navigator-header,
-:root[data-theme='watercolor'] .graph-navigator-footer {
-  font-family: var(--font-handwritten);
-}
-
 :root[data-theme='watercolor'] .graph-navigator-stage {
   margin-inline: -8px;
 }
@@ -2872,10 +2870,6 @@ button {
 :root[data-theme='watercolor'] .detail-workspace .workspace-label,
 :root[data-theme='watercolor'] .detail-workspace .breadcrumb-button {
   color: #385f7c;
-}
-
-:root[data-theme='watercolor'] .graph-tooltip {
-  font-family: var(--font-handwritten);
 }
 
 :root[data-theme='watercolor'] .node-detail-heading h2 {

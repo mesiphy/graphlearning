@@ -77,7 +77,7 @@ export const GRAPH_THEME_STYLES = {
     activeEdge: '#a95639',
     neighborEdge: '#507b92',
     nodeShape: 'ellipse',
-    nodeFontFamily: 'STXingkai, HuaWen XingKai, STKaiti, KaiTi, Noto Serif SC, serif',
+    nodeFontFamily: 'Microsoft YaHei, PingFang SC, Segoe UI, sans-serif',
     edgeWidth: 1.35,
     edgeOpacity: 0.72,
     neighborEdgeWidth: 1.8,
