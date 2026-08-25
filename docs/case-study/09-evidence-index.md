@@ -31,7 +31,7 @@
 | 素材 | 证据口径 | 文件 |
 | --- | --- | --- |
 | ChatGPT 早期草图 | 历史产物，不代表当前实现 | [`chatgpt-sketch.png`](assets/chatgpt-sketch.png) |
-| Codex HTML 原型 | 从仓库内真实 HTML 重新渲染 | [`html-prototype.png`](assets/html-prototype.png) |
+| Codex HTML 原型 | 从 `learn-branch/prototype-s1-s6/` 真实交互页面重新渲染 | [`html-prototype.png`](assets/html-prototype.png)、[公开原型](https://mesiphy.github.io/projects/learnbranch/prototype/) |
 | 当前工作区 | 2026-08-25 脱敏测试 Vault | [`learnbranch-workspace.png`](assets/learnbranch-workspace.png) |
 | 创建分支 | 当前实现真实界面 | [`learnbranch-create-branch.png`](assets/learnbranch-create-branch.png) |
 | Markdown 编辑/预览 | 已确认节点界面，不是等待确认草稿 | [`learnbranch-markdown-review.png`](assets/learnbranch-markdown-review.png) |

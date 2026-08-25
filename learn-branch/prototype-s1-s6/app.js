@@ -270,7 +270,7 @@ document.querySelectorAll('[data-close-modal]').forEach((button) => button.addEv
 [titleInput, rootQuestionInput].forEach((input) => input.addEventListener('input', updateCreateState));
 modelSelect.addEventListener('change', () => {
   const alternative = modelSelect.value === 'deepseek-chat' ? 'deepseek-reasoner' : 'deepseek-chat';
-  document.querySelector('[data-model-alternative]').textContent = `Alternative: ${alternative}`;
+  document.querySelector('[data-model-alternative]').textContent = `备选模型：${alternative}`;
 });
 
 createForm.addEventListener('submit', (event) => {
@@ -278,7 +278,7 @@ createForm.addEventListener('submit', (event) => {
   const title = titleInput.value.trim();
   const question = rootQuestionInput.value.trim();
   if (!title || !question) {
-    createError.textContent = 'Please complete Title and Root question.';
+    createError.textContent = '请填写会话标题和根问题。';
     createError.hidden = false;
     (title ? rootQuestionInput : titleInput).focus();
     return;
@@ -340,7 +340,7 @@ document.querySelector('[data-show-outline]').addEventListener('click', () => sh
 document.querySelector('[data-export-overview]').addEventListener('click', () => showToast('整览已导出。'));
 document.querySelector('[data-read-node]').addEventListener('click', () => document.querySelector('.answer-block').scrollIntoView({ block: 'start' }));
 document.querySelector('.settings-button').addEventListener('click', () => showToast('设置将在产品实现中接入。'));
-document.querySelector('.vault-button').addEventListener('click', () => showToast('当前 Vault：D:\\Obsidian\\Learning'));
+document.querySelector('.vault-button').addEventListener('click', () => showToast('当前 Vault：LearnBranch 演示 Vault'));
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;

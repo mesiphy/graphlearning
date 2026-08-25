@@ -18,7 +18,7 @@
 | 市场与设计计划 | [竞品调研](../archive/prototype-design/research/visual-conversation-market-review-2026-07.md)、[原型优先计划](../archive/prototype-design/planning/02-prototype-first-product-design-plan.md) | 主工作区应该解决什么体验问题 |
 | ChatGPT 草图 | [草图索引](../archive/prototype-design/design/sketches/README.md) | 三栏、图谱、详情和操作的大致关系 |
 | Codex HTML 原型 | [原型入口](../archive/prototype-design/design/prototypes/index.html)、[S1～S6 说明](../archive/prototype-design/design/prototypes/README.md) | 核心流程能否在浏览器中被点击和评审 |
-| Tauri 设计探索 | [`learn-branch/prototype/`](../../learn-branch/prototype/)、[`prototype-s1-s6/`](../../learn-branch/prototype-s1-s6/) | 两套布局方向如何映射到桌面应用 |
+| Tauri 设计探索 | [`learn-branch/prototype/`](../../learn-branch/prototype/)、[`prototype-s1-s6/`](../../learn-branch/prototype-s1-s6/) | 两套布局方向如何映射到桌面应用；后者覆盖 S1～S6 可点击流程 |
 | 当前实现 | [`learn-branch/src/`](../../learn-branch/src/) | 最终交付的真实交互是什么 |
 
 ## 3. 关键变化：从图谱主导到详情优先
@@ -38,9 +38,9 @@
 
 图谱从“主要内容承载者”调整为“位置与关系导航器”；详情区承担长文本阅读和人工判断。用户仍可折叠图谱或进入聚焦模式。
 
-![Codex 实现的早期 HTML 原型，图谱占据主工作区，详情位于右侧](assets/html-prototype.png)
+![LearnBranch S1～S6 可点击 HTML 原型，中央展示节点详情，右侧展示学习图谱](assets/html-prototype.png)
 
-> **历史原型：** 2026-08-25 从仓库内 `S2-map-main.html` 重新渲染。界面保留了当时的英文占位内容，用于证明布局判断的变化，不代表最终产品语言。
+> **历史原型：** 2026-08-25 从仓库内 [`learn-branch/prototype-s1-s6/`](../../learn-branch/prototype-s1-s6/) 重新渲染。它记录 Tauri 转向后、正式实现前的 S1～S6 交互设计；可在[公开原型](https://mesiphy.github.io/projects/learnbranch/prototype/)中实际点击。早期图谱主导方案仍保留在归档原型目录，不用后期原型冒充早期设计。
 
 ![当前 Tauri 应用的详情优先工作区](assets/learnbranch-workspace.png)
 

@@ -5,7 +5,7 @@
 | 文件 | 来源与限制 |
 | --- | --- |
 | `chatgpt-sketch.png` | 项目早期留存的 ChatGPT 界面草图；仅证明视觉探索，不代表当前功能 |
-| `html-prototype.png` | 从仓库内 `S2-map-main.html` 以 1440×900 重新渲染；英文内容属于当时原型 |
+| `html-prototype.png` | 从仓库内 `learn-branch/prototype-s1-s6/` 以 1440×900 重新渲染；对应公开的 S1～S6 可点击原型 |
 | `learnbranch-workspace.png` | 当前 Tauri 详情优先工作区 |
 | `learnbranch-create-branch.png` | 从当前节点创建分支的真实界面 |
 | `learnbranch-markdown-review.png` | 已确认节点的 Markdown 编辑/预览；不是等待确认的 AI 草稿 |
